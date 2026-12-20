@@ -1,147 +1,136 @@
-
 <!DOCTYPE html>
 <html lang="uz">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AI Gold Trading</title>
+<meta name="theme-color" content="#08111f">
+<title>AL GOLD AI — 7 modul</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#080d18;color:#fff;font-family:Arial,sans-serif;padding:18px}
-header{display:flex;justify-content:space-between;align-items:center}
-h1{font-size:23px;color:#e9bd54}
-small{color:#9ca8bd}
-.card{background:#131d30;border:1px solid #283750;border-radius:15px;padding:17px;margin:15px 0}
-.price{font-size:32px;color:#e9bd54;font-weight:bold;margin:12px 0}
-.green{color:#36d69a}
-button{border:0;border-radius:9px;padding:11px 15px;background:#d9ad49;color:#111;font-weight:bold}
-button.off{background:#45536a;color:white}
-input{width:100%;padding:12px;background:#080f1e;border:1px solid #40506a;color:white;border-radius:8px;margin:8px 0}
-.bot{display:flex;justify-content:space-between;align-items:center}
-.bot h3{margin-bottom:5px}
-.stat{display:inline-block;width:48%;padding:12px;background:#1c2940;border-radius:10px;margin:1%}
-.stat strong{display:block;font-size:20px;margin-top:8px}
-footer{text-align:center;color:#8996aa;font-size:12px;padding:20px}
+:root{--bg:#08111f;--panel:#111d30;--panel2:#17263d;--line:#293b56;--gold:#e8bd62;--text:#f4f7fb;--muted:#9aabc2;--green:#45d6a0;--red:#ff7777;--blue:#79b9ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0%,#172b45 0,#08111f 42%);color:var(--text);font:15px system-ui,Arial,sans-serif;padding:16px;max-width:1050px;margin:auto}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:8px 0 18px}
+h1{font-size:22px;color:var(--gold);margin:0}h2{font-size:17px;margin:0 0 12px}h3{font-size:15px;margin:0}
+small,.muted{color:var(--muted)}.pill{border:1px solid #8d713c;color:var(--gold);border-radius:20px;padding:6px 10px;font-size:12px}
+.notice{background:#342b19;border:1px solid #756034;color:#f6dfac;padding:12px;border-radius:12px;line-height:1.5;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.card{background:linear-gradient(150deg,var(--panel),#0e192a);border:1px solid var(--line);border-radius:15px;padding:15px;margin-bottom:12px;min-width:0}
+.full{grid-column:1/-1}.big{font-size:27px;font-weight:750;color:var(--gold);margin:6px 0}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.stat{background:var(--panel2);border-radius:10px;padding:11px}.stat b{display:block;font-size:19px;margin-top:4px}
+.module{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}.module:last-child{border:0}.module p{margin:5px 0 0;color:var(--muted);font-size:13px;line-height:1.4}
+.tag{font-size:11px;border-radius:20px;padding:4px 8px;background:#20334d;color:var(--blue);white-space:nowrap}.tag.ok{color:var(--green);background:#12352e}.tag.warn{color:#f4d18b;background:#3b301c}
+button{border:0;border-radius:10px;background:var(--gold);color:#17130b;padding:11px 14px;font-weight:700;cursor:pointer}button.secondary{background:#243650;color:var(--text);border:1px solid var(--line)}button:disabled{opacity:.5}
+.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+label{font-size:13px;color:var(--muted)}select{background:#0b1728;color:var(--text);border:1px solid var(--line);padding:10px;border-radius:9px}
+.bar{height:8px;background:#26364c;border-radius:10px;overflow:hidden;margin-top:7px}.bar span{display:block;height:100%;background:var(--gold);width:0}
+canvas{width:100%;height:180px;background:#0a1525;border-radius:10px}
+.result{line-height:1.55;color:#dce6f3}.footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
+@media(max-width:600px){body{padding:11px}.grid{grid-template-columns:1fr}.full{grid-column:auto}h1{font-size:19px}.big{font-size:24px}}
 </style>
 </head>
 <body>
-
 <header>
- <div>
-  <h1>🟡 AI GOLD TRADING</h1>
-  <small>Intelligent Trading Dashboard</small>
- </div>
- <span>🟢 DEMO</span>
+ <div><h1>🟡 AL GOLD AI</h1><small>7 modulli tahlil laboratoriyasi · v2.0</small></div>
+ <span class="pill">FAҚAT SIMULYATSIYA</span>
 </header>
+<div class="notice"><b>Sinov muhiti.</b> Bu versiya haqiqiy bozor narxlarini olmaydi, brokerga ulanmaydi va buyurtma bermaydi. Grafik va ko‘rsatkichlar namunaviy ma’lumotlardan hisoblanadi. Natijalar daromad yoki kelajak narxini bashorat qilmaydi.</div>
 
-<div class="card">
- <small>XAUUSD — GOLD</small>
- <div class="price" id="price">$2650.00</div>
- <span class="green">● Demo kuzatuv rejimi</span>
- <p><small>Bu haqiqiy bozor kotirovkasi emas.</small></p>
+<div class="grid">
+ <section class="card">
+  <small>INSTRUMENT NAMUNASI</small><div class="big">XAUUSD</div>
+  <div class="muted">Oltin / AQSh dollari · demo ma’lumot</div>
+  <div class="stats" style="margin-top:12px">
+   <div class="stat"><small>Namuna narxi</small><b id="price">2,650.00</b></div>
+   <div class="stat"><small>Ma’lumot holati</small><b style="font-size:15px;color:var(--gold)">SIMULYATSIYA</b></div>
+  </div>
+ </section>
+ <section class="card">
+  <h2>Umumiy panel</h2>
+  <div class="stats">
+   <div class="stat"><small>Modullar</small><b>7 / 7</b></div>
+   <div class="stat"><small>Hisob turi</small><b>DEMO</b></div>
+   <div class="stat"><small>Tahlil holati</small><b id="status" style="font-size:15px">Kutilmoqda</b></div>
+   <div class="stat"><small>Yangilanish</small><b id="updated" style="font-size:15px">—</b></div>
+  </div>
+ </section>
+ <section class="card full">
+  <div class="controls" style="justify-content:space-between">
+   <h2>📈 Namunaviy narx grafigi</h2>
+   <select id="timeframe"><option>M15 namunasi</option><option>H1 namunasi</option><option>H4 namunasi</option></select>
+  </div>
+  <canvas id="chart" width="900" height="240" aria-label="Namunaviy narx chizig‘i"></canvas>
+  <small>Grafik real kotirovka emas; faqat interfeys va hisoblashlarni tekshirish uchun.</small>
+ </section>
+ <section class="card full">
+  <div class="controls" style="justify-content:space-between">
+   <h2>🤖 Yetti tahlil moduli</h2>
+   <button id="run">Namunaviy tahlilni ishga tushirish</button>
+  </div>
+  <div id="modules">
+   <div class="module"><div><h3>1. Trend moduli</h3><p>Qisqa va uzun o‘rtacha qiymatlarni taqqoslash.</p></div><span class="tag">Kutilmoqda</span></div>
+   <div class="module"><div><h3>2. Shamlar va struktura</h3><p>Namunaviy shamlar diapazoni va ketma-ketligini ko‘rib chiqish.</p></div><span class="tag">Kutilmoqda</span></div>
+   <div class="module"><div><h3>3. Indikatorlar</h3><p>EMA, RSI va MACD hisoblashlarini namoyish etish.</p></div><span class="tag">Kutilmoqda</span></div>
+   <div class="module"><div><h3>4. Vaqt oralig‘i</h3><p>M15, H1 va H4 uchun metodik tekshiruv holati.</p></div><span class="tag">Kutilmoqda</span></div>
+   <div class="module"><div><h3>5. Yangiliklar konteksti</h3><p>Hozircha yangiliklar lentasi ulanmagan.</p></div><span class="tag warn">Ulanmagan</span></div>
+   <div class="module"><div><h3>6. O‘zgaruvchanlik</h3><p>Namunaviy narxlar tarqalishi va diapazoni.</p></div><span class="tag">Kutilmoqda</span></div>
+   <div class="module"><div><h3>7. Natijalarni solishtirish</h3><p>Modullar xulosalarining mos yoki mos emasligini ko‘rsatish.</p></div><span class="tag">Kutilmoqda</span></div>
+  </div>
+ </section>
+ <section class="card full">
+  <h2>🧾 Hisobot</h2>
+  <div id="report" class="result">Tahlilni boshlash tugmasini bosing. Hisobot faqat namunaviy ma’lumotlar asosida tuziladi.</div>
+ </section>
+ <section class="card full">
+  <h2>🛡️ Xavfsizlik va keyingi bosqichlar</h2>
+  <ul class="result">
+   <li>Bu prototipda real hisobga kirish yoki pul bilan savdo funksiyasi yo‘q.</li>
+   <li>Keyingi ishlab chiqish bosqichi: haqiqiy ma’lumotlar manbasini alohida, faqat o‘qish huquqi bilan tekshirish.</li>
+   <li>Har qanday kelajakdagi sinov avval tarixiy ma’lumotlar va demo muhitida tekshirilishi kerak.</li>
+   <li>API kalitlari, parollar yoki broker maxfiy ma’lumotlarini HTML faylga yozmang.</li>
+  </ul>
+ </section>
 </div>
-
-<div class="card">
- <h3>📊 Boshqaruv paneli</h3>
- <div class="stat">Faol botlar<strong id="active">2 / 3</strong></div>
- <div class="stat">Hisob turi<strong>DEMO</strong></div>
- <div class="stat">Demo balans<strong id="balance">$1000</strong></div>
- <div class="stat">Savdolar<strong id="trades">0</strong></div>
-</div>
-
-<div class="card">
- <h3>🤖 AI BOTLAR</h3>
-
- <div class="bot">
-  <div><h3>Bot 1 — Trend AI</h3><small>Trend kuzatuvchisi</small></div>
-  <button onclick="toggleBot(0)" id="b0">ON</button>
- </div>
- <hr>
-
- <div class="bot">
-  <div><h3>Bot 2 — Scalping AI</h3><small>Qisqa muddatli tahlil</small></div>
-  <button onclick="toggleBot(1)" id="b1">ON</button>
- </div>
- <hr>
-
- <div class="bot">
-  <div><h3>Bot 3 — News AI</h3><small>Yangiliklar tahlili</small></div>
-  <button class="off" onclick="toggleBot(2)" id="b2">OFF</button>
- </div>
-</div>
-
-<div class="card">
- <h3>📈 AI TAHLIL</h3>
- <p id="analysis">Botlar kuzatuv rejimida.</p>
- <button onclick="analyze()">Demo tahlil</button>
-</div>
-
-<div class="card">
- <h3>⚙️ RISK SOZLAMALARI</h3>
- <label>Stop Loss (demo qiymat)</label>
- <input id="sl" type="number" value="30">
- <label>Take Profit (demo qiymat)</label>
- <input id="tp" type="number" value="60">
- <label>Risk foizi (demo)</label>
- <input id="risk" type="number" value="1" min="0.1" max="2" step="0.1">
- <button onclick="saveSettings()">Saqlash</button>
- <p id="saved"><small>Sozlamalar hali saqlanmagan.</small></p>
-</div>
-
-<div class="card">
- <h3>🧪 DEMO SIMULYATSIYA</h3>
- <p><small>Haqiqiy buyurtma emas. Faqat interfeys sinovi.</small></p>
- <button onclick="demoTrade()">Demo sinov</button>
- <p id="result">Natija kutilmoqda...</p>
-</div>
-
-<footer>
-AI GOLD TRADING v1.0<br>
-Shaxsiy prototip | Demo rejim
-</footer>
-
+<div class="footer">AL GOLD AI · Shaxsiy o‘quv prototipi · Daromad kafolati yo‘q</div>
 <script>
-let bots=[true,true,false];
-let balance=1000;
-let trades=0;
-
-function toggleBot(i){
- bots[i]=!bots[i];
- document.getElementById("b"+i).innerText=bots[i]?"ON":"OFF";
- document.getElementById("b"+i).className=bots[i]?"":"off";
- document.getElementById("active").innerText=
- bots.filter(Boolean).length+" / 3";
+const base=[2642,2644,2641,2648,2650,2647,2652,2655,2651,2658,2656,2660,2657,2662,2665,2661,2667,2664,2670,2668,2672,2669,2674,2671,2676,2673,2678,2675,2680,2677];
+const modules=[
+ ["Trend moduli","Qisqa va uzun o‘rtacha qiymatlar namunada solishtirildi."],
+ ["Shamlar va struktura","Namunaviy shamlar diapazoni hisoblandi; bu mustaqil savdo signali emas."],
+ ["Indikatorlar","EMA, RSI va MACD namunaviy qator ustida hisoblandi."],
+ ["Vaqt oralig‘i","M15/H1/H4 nomlari interfeysda ko‘rsatiladi; alohida tarixiy qatorlar ulanmagan."],
+ ["Yangiliklar konteksti","Yangiliklar manbasi ulanmagan; hech qanday voqea yoki ta’sir taxmin qilinmadi."],
+ ["O‘zgaruvchanlik","Namunaviy narxlar diapazoni va standart og‘ishi hisoblandi."],
+ ["Natijalarni solishtirish","Yetti modulning tayyorlik holati bir joyda jamlandi."]
+];
+function avg(a,n){return a.slice(-n).reduce((s,v)=>s+v,0)/Math.min(n,a.length)}
+function ema(a,n){let k=2/(n+1),v=a[0];for(let i=1;i<a.length;i++)v=a[i]*k+v*(1-k);return v}
+function rsi(a){let g=0,l=0;for(let i=1;i<a.length;i++){let d=a[i]-a[i-1];if(d>0)g+=d;else l-=d}return l===0?100:100-100/(1+(g/Math.max(l,1e-9)))}
+function draw(a){
+ const c=document.getElementById('chart'),x=c.getContext('2d'),w=c.width,h=c.height,p=25,min=Math.min(...a)-5,max=Math.max(...a)+5;
+ x.clearRect(0,0,w,h);x.strokeStyle='#253750';x.lineWidth=1;
+ for(let j=0;j<5;j++){let y=p+j*(h-2*p)/4;x.beginPath();x.moveTo(p,y);x.lineTo(w-p,y);x.stroke()}
+ x.strokeStyle='#e8bd62';x.lineWidth=3;x.beginPath();
+ a.forEach((v,i)=>{let xx=p+i*(w-2*p)/(a.length-1),yy=h-p-(v-min)/(max-min)*(h-2*p);i?x.lineTo(xx,yy):x.moveTo(xx,yy)});x.stroke();
 }
-
-function analyze(){
- let active=bots.filter(Boolean).length;
- document.getElementById("analysis").innerText=
- active===0?"Barcha botlar o‘chiq.":
- "Faol botlar: "+active+
- ". XAUUSD kuzatuvi davom etmoqda. Haqiqiy signal uchun bozor ma'lumotlari ulanmagan.";
+function run(){
+ const a=base.slice(),last=a.at(-1),e8=ema(a,8),e21=ema(a,21),rr=rsi(a);
+ const mean=avg(a,10),range=Math.max(...a)-Math.min(...a),sd=Math.sqrt(a.reduce((s,v)=>s+(v-avg(a,a.length))**2,0)/a.length);
+ document.getElementById('price').textContent=last.toFixed(2);
+ const values=[
+  `EMA 8: ${e8.toFixed(2)} · EMA 21: ${e21.toFixed(2)}. Bu faqat namunaviy trend o‘lchovi.`,
+  `Oxirgi qiymat: ${last.toFixed(2)} · 10 nuqtalik o‘rtacha: ${mean.toFixed(2)}.`,
+  `RSI namunasi: ${rr.toFixed(1)} · EMA farqi: ${(e8-e21).toFixed(2)}.`,
+  `Uch timeframe tanlovi mavjud, ammo real timeframe ma’lumotlari ulanmagan.`,
+  `Yangiliklar oqimi yo‘q. Tashqi voqealar bo‘yicha xulosa chiqarilmadi.`,
+  `Namuna diapazoni: ${range.toFixed(2)} · standart og‘ish: ${sd.toFixed(2)}.`,
+  `5 modul hisob-kitob namunasini ko‘rsatdi; timeframe va yangiliklar ma’lumotlari ulanmagan.`
+ ];
+ const root=document.getElementById('modules');root.innerHTML='';
+ modules.forEach((m,i)=>{let d=document.createElement('div');d.className='module';let left=document.createElement('div'),h=document.createElement('h3'),p=document.createElement('p'),tag=document.createElement('span');h.textContent=(i+1)+'. '+m[0];p.textContent=values[i];left.append(h,p);tag.className='tag '+(i===4||i===3?'warn':'ok');tag.textContent=(i===4||i===3)?'Ma’lumot yo‘q':'Hisoblandi';d.append(left,tag);root.append(d)});
+ document.getElementById('status').textContent='Hisoblandi';
+ document.getElementById('updated').textContent=new Date().toLocaleTimeString('uz-UZ');
+ document.getElementById('report').textContent='Namunaviy tahlil yakunlandi. Bu natijalar real XAUUSD kotirovkasi emas va savdo qarori yoki daromad prognozi sifatida ishlatilmasligi kerak. Keyingi zarur ish — ishonchli, faqat o‘qish rejimidagi bozor ma’lumotlari manbasini ulash va hisob-kitoblarni mustaqil tekshirish.';
 }
-
-function saveSettings(){
- let sl=Number(document.getElementById("sl").value);
- let tp=Number(document.getElementById("tp").value);
- let risk=Number(document.getElementById("risk").value);
- if(sl<=0||tp<=0||risk<0.1||risk>2){
- document.getElementById("saved").innerText="Qiymatlarni tekshiring.";
- return;
- }
- document.getElementById("saved").innerText="Demo sozlamalari saqlandi ✓";
-}
-
-function demoTrade(){
- if(!bots.some(Boolean)){
- document.getElementById("result").innerText="Avval botni yoqing.";
- return;
- }
- trades++;
- document.getElementById("trades").innerText=trades;
- document.getElementById("result").innerText=
- "Demo sinov №"+trades+" bajarildi. Real savdo amalga oshirilmadi.";
-}
+document.getElementById('run').addEventListener('click',run);
+document.getElementById('timeframe').addEventListener('change',()=>{document.getElementById('report').textContent='Tanlangan ko‘rinish: '+document.getElementById('timeframe').value+'. Grafik namunaviy qatorni ko‘rsatadi; timeframe tarixiy ma’lumoti hali ulanmagan.'});
+draw(base);
 </script>
-</body>
-</html>
+</body></html>
