@@ -25,27 +25,37 @@ function json(data, status, origin) {
       "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }
   });
 }
-async function runGemini(env, module, task, snapshot) {
-  const model = env.GEMINI_MODEL || "gemini-2.5-flash";
-  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" +
-    encodeURIComponent(model) + ":generateContent", {
+async function runOpenRouter(env, module, task, snapshot) {
+  const model = env.OPENROUTER_MODEL || "openrouter/free";
+  const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer " + env.OPENROUTER_API_KEY,
+      "HTTP-Referer": ALLOWED_ORIGIN,
+      "X-Title": "AL GOLD AI"
+    },
     body: JSON.stringify({
-      systemInstruction: { parts: [{ text:
-        "You are one cautious independent XAUUSD analysis module. Use only the supplied market snapshot. Never invent prices, indicators, news or events. Never claim certainty, promise profit, or place orders. Return concise plain text in Uzbek with direction BUY, SELL or WAIT, confidence 0-100, and evidence/reason. Missing or stale data means WAIT. This is analysis, not financial advice."
-      }]},
-      contents: [{ role: "user", parts: [{ text:
-        "Module: " + module + "\nTask: " + task + "\nSnapshot: " + JSON.stringify(snapshot)
-      }]}],
-      generationConfig: { temperature: 0.1, maxOutputTokens: 350 }
+      model,
+      temperature: 0.1,
+      max_tokens: 350,
+      messages: [
+        { role: "system", content:
+          "You are one cautious independent XAUUSD analysis module. Use only the supplied market snapshot. Never invent prices, indicators, news or events. Never claim certainty, promise profit, or place orders. Return concise plain text in Uzbek with direction BUY, SELL or WAIT, confidence 0-100, and evidence/reason. Missing or stale data means WAIT. This is analysis, not financial advice."
+        },
+        { role: "user", content:
+          "Module: " + module + "\nTask: " + task + "\nSnapshot: " + JSON.stringify(snapshot)
+        }
+      ]
     })
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error?.message || ("Gemini HTTP " + response.status));
-  const text = data.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("\n").trim();
-  if (!text) throw new Error("Gemini returned no analysis");
-  return text;
+  if (!response.ok) throw new Error(data.error?.message || ("OpenRouter HTTP " + response.status));
+  const answer = data.choices?.[0]?.message?.content;
+  const result = typeof answer === "string" ? answer.trim() :
+    Array.isArray(answer) ? answer.map(x => x.text || "").join("\n").trim() : "";
+  if (!result) throw new Error("OpenRouter returned no analysis");
+  return result;
 }
 
 export default {
@@ -61,8 +71,8 @@ export default {
     if (url.pathname === "/health" || url.pathname === "/api/health") {
       return json({
         ok: true, service: "AL GOLD AI Cloudflare gateway",
-        provider: "Google Gemini", ai_configured: Boolean(env.GEMINI_API_KEY),
-        model: env.GEMINI_MODEL || "gemini-2.5-flash",
+        provider: "OpenRouter", ai_configured: Boolean(env.OPENROUTER_API_KEY),
+        model: env.OPENROUTER_MODEL || "openrouter/free",
         bridge_connected: Boolean(env.MT5_BRIDGE_URL && env.MT5_BRIDGE_TOKEN),
         execution_enabled: false,
         message: "AI gateway status only; broker feed and order execution require a separately configured MT5 bridge."
@@ -70,14 +80,14 @@ export default {
     }
 
     if (url.pathname === "/api/ai-status" && request.method === "GET") {
-      return json({ ok: true, provider: "Google Gemini", configured: Boolean(env.GEMINI_API_KEY),
-        model: env.GEMINI_MODEL || "gemini-2.5-flash", modules: MODULES.length,
+      return json({ ok: true, provider: "OpenRouter", configured: Boolean(env.OPENROUTER_API_KEY),
+        model: env.OPENROUTER_MODEL || "openrouter/free", modules: MODULES.length,
         execution_enabled: false }, 200, origin);
     }
 
     if (url.pathname === "/api/ai-analyze" && request.method === "POST") {
-      if (!env.GEMINI_API_KEY) return json({ ok: false, error: "gemini_key_missing",
-        message: "Cloudflare Worker Secrets ichida GEMINI_API_KEY sozlanmagan." }, 503, origin);
+      if (!env.OPENROUTER_API_KEY) return json({ ok: false, error: "openrouter_key_missing",
+        message: "Cloudflare Worker Secrets ichida OPENROUTER_API_KEY sozlanmagan." }, 503, origin);
       let payload;
       try { payload = await request.json(); } catch { return json({ ok: false, error: "invalid_json" }, 400, origin); }
       const snapshot = payload?.snapshot;
@@ -90,12 +100,12 @@ export default {
       const selected = MODULES.filter(x => active.includes(x[0]));
       if (!selected.length) return json({ ok: false, error: "no_active_modules" }, 400, origin);
       const results = await Promise.all(selected.map(async ([name, task]) => {
-        try { return { module: name, available: true, model: env.GEMINI_MODEL || "gemini-2.5-flash",
-          analysis: await runGemini(env, name, task, snapshot) }; }
+        try { return { module: name, available: true, model: env.OPENROUTER_MODEL || "openrouter/free",
+          analysis: await runOpenRouter(env, name, task, snapshot) }; }
         catch (error) { return { module: name, available: false, error: String(error.message || error).slice(0, 240) }; }
       }));
       const available = results.filter(x => x.available).length;
-      return json({ ok: true, provider: "Google Gemini", requested_modules: selected.length,
+      return json({ ok: true, provider: "OpenRouter", requested_modules: selected.length,
         available_modules: available, results, execution_enabled: false,
         consensus: "Avtomatik umumiy signal hozircha chiqarilmaydi: barcha modullar javobi va risk qoidalari tekshirilishi kerak.",
         notice: "AI xulosalari faqat tahlil uchun. Avtomatik order ijrosi o‘chiq." }, 200, origin);
