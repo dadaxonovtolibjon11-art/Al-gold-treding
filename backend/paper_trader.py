@@ -68,12 +68,15 @@ def current_open(con):
     return con.execute("SELECT id,side,entry,stop,target,opened_utc FROM trades WHERE status='OPEN' ORDER BY id DESC LIMIT 1").fetchone()
 
 def daily_r(con):
-    today = date.today().isoformat()
+    today = datetime.now(timezone.utc).date().isoformat()
     row = con.execute("SELECT COALESCE(SUM(result_r),0) FROM trades WHERE status='CLOSED' AND substr(closed_utc,1,10)=?", (today,)).fetchone()
     return float(row[0])
 
 def manage_open(con, trade, bar):
     tid, side, entry, stop, target, opened = trade
+    # Do not evaluate the entry candle: its high/low occurred before the close-entry.
+    if int(bar.time) <= int(opened):
+        return
     # Conservative tie-break: if SL and TP occur in the same candle, assume SL first.
     if side == "BUY":
         hit_sl, hit_tp = bar.low <= stop, bar.high >= target
