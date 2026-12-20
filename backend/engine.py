@@ -1,0 +1,231 @@
+"""AL GOLD AI: seven transparent rule-based analysis modules for live MT5 bars.
+Runs on Windows alongside a logged-in MT5 terminal. No order execution.
+"""
+import os
+import threading
+from datetime import datetime, timezone
+from typing import Any
+
+import MetaTrader5 as mt5
+import pandas as pd
+from dotenv import load_dotenv
+from flask import Flask, jsonify, request
+from flask_cors import CORS
+
+load_dotenv()
+app = Flask(__name__)
+allowed_origin = os.getenv("ALLOWED_ORIGIN", "https://dadaxonovtolibjon11-art.github.io")
+CORS(app, resources={r"/api/*": {"origins": [allowed_origin]}})
+LOCK = threading.RLock()
+
+TIMEFRAMES = {
+    "M1": mt5.TIMEFRAME_M1, "M5": mt5.TIMEFRAME_M5,
+    "M15": mt5.TIMEFRAME_M15, "M30": mt5.TIMEFRAME_M30,
+    "H1": mt5.TIMEFRAME_H1, "H4": mt5.TIMEFRAME_H4, "D1": mt5.TIMEFRAME_D1,
+}
+MODULES = ["trend", "scalping", "news", "technical", "price_action", "volatility", "risk_guard"]
+
+
+def mt5_ready():
+    with LOCK:
+        if mt5.terminal_info() is not None:
+            return True, "connected"
+        if mt5.initialize():
+            return True, "initialized"
+        return False, f"MT5 initialize failed: {mt5.last_error()}"
+
+
+def get_market(symbol, timeframe, bars):
+    if timeframe not in TIMEFRAMES:
+        return None, "Unsupported timeframe"
+    if not 100 <= bars <= 1500:
+        return None, "bars must be between 100 and 1500"
+    with LOCK:
+        ok, error = mt5_ready()
+        if not ok:
+            return None, error
+        if not mt5.symbol_select(symbol, True):
+            return None, f"Symbol {symbol} not available in MT5 Market Watch"
+        rates = mt5.copy_rates_from_pos(symbol, TIMEFRAMES[timeframe], 0, bars)
+        if rates is None or len(rates) < 60:
+            return None, f"Insufficient MT5 bars: {mt5.last_error()}"
+        df = pd.DataFrame(rates)
+        df["time"] = pd.to_datetime(df["time"], unit="s", utc=True)
+        return df, None
+
+
+def ema(series, period):
+    return series.ewm(span=period, adjust=False).mean()
+
+
+def rsi(series, period=14):
+    delta = series.diff()
+    gain = delta.clip(lower=0).ewm(alpha=1 / period, adjust=False).mean()
+    loss = (-delta.clip(upper=0)).ewm(alpha=1 / period, adjust=False).mean()
+    rs = gain / loss.replace(0, 1e-12)
+    return 100 - (100 / (1 + rs))
+
+
+def indicators(df):
+    close = df["close"]
+    fast, slow = ema(close, 12), ema(close, 26)
+    macd = fast - slow
+    signal = ema(macd, 9)
+    return {
+        "ema50": float(ema(close, 50).iloc[-1]),
+        "ema200": float(ema(close, 200).iloc[-1]),
+        "rsi14": float(rsi(close).iloc[-1]),
+        "macd": float(macd.iloc[-1]),
+        "macd_signal": float(signal.iloc[-1]),
+    }
+
+
+def module_result(name, direction, confidence, reason, available=True):
+    return {"module": name, "direction": direction, "confidence": round(max(0, min(100, confidence)), 1),
+            "reason": reason, "available": available}
+
+
+def analyze_modules(df, tick, active, symbol):
+    close = df["close"]
+    last = df.iloc[-1]
+    ind = indicators(df)
+    e9, e21 = ema(close, 9), ema(close, 21)
+    atr = (df["high"] - df["low"]).rolling(14).mean()
+    atr_now = float(atr.iloc[-1])
+    info = mt5.symbol_info(symbol)
+    spread_points = None
+    if tick is not None and info and info.point:
+        spread_points = round((float(tick.ask) - float(tick.bid)) / float(info.point), 1)
+
+    modules = []
+    if "trend" in active:
+        ema50_series = ema(close, 50)
+        slope = float(ema50_series.iloc[-1] - ema50_series.iloc[-6])
+        bull = ind["ema50"] > ind["ema200"] and slope > 0
+        bear = ind["ema50"] < ind["ema200"] and slope < 0
+        modules.append(module_result("Trend AI", "BUY" if bull else "SELL" if bear else "WAIT",
+            72 if bull or bear else 45, f"EMA50={ind['ema50']:.3f}; EMA200={ind['ema200']:.3f}; slope={slope:.3f}"))
+
+    if "scalping" in active:
+        rv = float(rsi(close).iloc[-1])
+        bull = e9.iloc[-1] > e21.iloc[-1] and 45 <= rv <= 68
+        bear = e9.iloc[-1] < e21.iloc[-1] and 32 <= rv <= 55
+        modules.append(module_result("Scalping AI", "BUY" if bull else "SELL" if bear else "WAIT",
+            66 if bull or bear else 40, f"EMA9/21; RSI14={rv:.1f}"))
+
+    if "news" in active:
+        modules.append(module_result("News AI", "WAIT", 0,
+            "Iqtisodiy kalendar API ulanmagan; yangiliklar bo‘yicha xulosa berilmadi.", False))
+
+    if "technical" in active:
+        rv = ind["rsi14"]
+        bull = ind["macd"] > ind["macd_signal"] and 50 <= rv < 70
+        bear = ind["macd"] < ind["macd_signal"] and 30 < rv <= 50
+        modules.append(module_result("Technical AI", "BUY" if bull else "SELL" if bear else "WAIT",
+            68 if bull or bear else 42,
+            f"MACD={ind['macd']:.4f}; signal={ind['macd_signal']:.4f}; RSI={rv:.1f}"))
+
+    if "price_action" in active:
+        prior = df.iloc[-21:-1]
+        bull = float(last["close"]) > float(prior["high"].max())
+        bear = float(last["close"]) < float(prior["low"].min())
+        modules.append(module_result("Price Action AI", "BUY" if bull else "SELL" if bear else "WAIT",
+            74 if bull or bear else 38, "Yopilgan sham oldingi 20 sham diapazoni bilan solishtirildi."))
+
+    if "volatility" in active:
+        atr_base = float(atr.iloc[-20:].mean())
+        ratio = atr_now / atr_base if atr_base else 1.0
+        body = float(last["close"] - last["open"])
+        direction = "BUY" if ratio > 1.15 and body > 0 else "SELL" if ratio > 1.15 and body < 0 else "WAIT"
+        modules.append(module_result("Volatility AI", direction, 60 if direction != "WAIT" else 35,
+            f"ATR ratio={ratio:.2f}; candle body={body:.3f}"))
+
+    if "risk_guard" in active:
+        max_spread = float(os.getenv("MAX_SPREAD_POINTS", "120"))
+        safe = spread_points is not None and spread_points <= max_spread and atr_now > 0
+        modules.append(module_result("Risk Guard AI", "WAIT", 100 if safe else 0,
+            f"Spread={spread_points if spread_points is not None else 'unknown'} points; limit={max_spread}. " +
+            ("Risk tekshiruvi o‘tdi (order ruxsati emas)." if safe else "Risk tekshiruvi o‘tmadi yoki tick yo‘q."),
+            available=safe))
+
+    votes = [m for m in modules if m["available"] and m["module"] != "Risk Guard AI"
+             and m["direction"] in ("BUY", "SELL")]
+    buy = sum(m["confidence"] for m in votes if m["direction"] == "BUY")
+    sell = sum(m["confidence"] for m in votes if m["direction"] == "SELL")
+    guard = next((m for m in modules if m["module"] == "Risk Guard AI"), None)
+    if guard and not guard["available"]:
+        decision = "BLOCKED"
+    elif len(votes) < 3:
+        decision = "INSUFFICIENT_DATA"
+    elif buy >= sell * 1.35 and buy > 0:
+        decision = "BUY_BIAS"
+    elif sell >= buy * 1.35 and sell > 0:
+        decision = "SELL_BIAS"
+    else:
+        decision = "NO_CONSENSUS"
+    return modules, {"decision": decision, "buy_score": round(buy, 1), "sell_score": round(sell, 1),
+        "valid_directional_modules": len(votes), "execution_enabled": False}
+
+
+def require_token():
+    expected = os.getenv("AL_GOLD_API_TOKEN", "")
+    if not expected or request.headers.get("Authorization", "") != f"Bearer {expected}":
+        return jsonify({"error": "Unauthorized. Configure API token and send Bearer token."}), 401
+    return None
+
+
+@app.get("/api/health")
+def health():
+    denied = require_token()
+    if denied:
+        return denied
+    ok, detail = mt5_ready()
+    return jsonify({"service": "AL GOLD AI MT5 bridge", "mt5_connected": ok, "detail": detail,
+        "server_time_utc": datetime.now(timezone.utc).isoformat(), "execution_enabled": False}), (200 if ok else 503)
+
+
+@app.get("/api/market")
+def market():
+    denied = require_token()
+    if denied:
+        return denied
+    symbol = request.args.get("symbol", os.getenv("MT5_SYMBOL", "XAUUSD"))
+    timeframe = request.args.get("timeframe", os.getenv("MT5_TIMEFRAME", "M15")).upper()
+    bars = int(request.args.get("bars", os.getenv("MT5_BARS", "300")))
+    df, error = get_market(symbol, timeframe, bars)
+    if error:
+        return jsonify({"error": error}), 503
+    tick = mt5.symbol_info_tick(symbol)
+    info = mt5.symbol_info(symbol)
+    return jsonify({"symbol": symbol, "timeframe": timeframe, "source": "MT5 terminal feed",
+        "last_bar_utc": df.iloc[-1]["time"].isoformat(),
+        "bid": float(tick.bid) if tick else None, "ask": float(tick.ask) if tick else None,
+        "spread_points": round((tick.ask - tick.bid) / info.point, 1) if tick and info and info.point else None,
+        "indicators": indicators(df),
+        "bars": [{"time": r.time.isoformat(), "open": float(r.open), "high": float(r.high),
+                  "low": float(r.low), "close": float(r.close), "tick_volume": int(r.tick_volume)}
+                 for r in df.tail(250).itertuples()})
+
+
+@app.get("/api/analyze")
+def analyze():
+    denied = require_token()
+    if denied:
+        return denied
+    symbol = request.args.get("symbol", os.getenv("MT5_SYMBOL", "XAUUSD"))
+    timeframe = request.args.get("timeframe", os.getenv("MT5_TIMEFRAME", "M15")).upper()
+    active = [x.strip() for x in request.args.get("modules", ",".join(MODULES)).split(",") if x.strip() in MODULES]
+    df, error = get_market(symbol, timeframe, 300)
+    if error:
+        return jsonify({"error": error}), 503
+    tick = mt5.symbol_info_tick(symbol)
+    modules, consensus = analyze_modules(df, tick, active, symbol)
+    return jsonify({"symbol": symbol, "timeframe": timeframe, "source": "MT5 terminal feed",
+        "last_bar_utc": df.iloc[-1]["time"].isoformat(), "modules": modules, "consensus": consensus,
+        "execution_enabled": False,
+        "notice": "Tahlil order emas. Avtomatik va real order ijrosi ataylab o‘chirilgan."})
+
+
+if __name__ == "__main__":
+    # Local-only. Expose remotely only behind HTTPS, authentication and a firewall.
+    app.run(host="127.0.0.1", port=8787, debug=False)
