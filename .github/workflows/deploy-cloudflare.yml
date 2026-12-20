@@ -1,11 +1,6 @@
 name: Deploy AL GOLD AI Worker
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "cloudflare/**"
-      - ".github/workflows/deploy-cloudflare.yml"
   workflow_dispatch:
 
 jobs:
@@ -20,5 +15,5 @@ jobs:
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          accountId: "1706feeea13b5e2a6c705ec8919728f7"
           command: deploy --config cloudflare/wrangler.toml
