@@ -1,106 +1,53 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="uz">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#07111f"><title>AL GOLD AI — Candlestick</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07111d"><title>AL GOLD AI — Trading Terminal</title>
 <style>
-:root{--bg:#07111f;--panel:#101e31;--line:#263b56;--txt:#edf4ff;--muted:#9db0c9;--gold:#f0c45c;--blue:#279cff;--red:#f05268;--green:#3dd6a0}
-*{box-sizing:border-box}body{margin:0;padding:13px;background:var(--bg);color:var(--txt);font:14px Arial,sans-serif}
-main{max-width:1050px;margin:auto}header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:5px 0 14px}
-h1{font-size:22px;color:var(--gold);margin:0}h2{font-size:16px;margin:0 0 12px}
-small,.muted{color:var(--muted)}.panel{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:14px;margin:12px 0}
-.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.price{font-size:25px;color:var(--gold);font-weight:800;margin:7px 0}
-.controls{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
-button{border:1px solid var(--line);background:#1b304a;color:var(--txt);padding:9px 11px;border-radius:9px;font-weight:700;cursor:pointer}
-button.active{background:var(--gold);color:#15110a;border-color:var(--gold)}
-button:active{transform:scale(.98)}
-canvas{display:block;width:100%;height:390px;background:#081525;border:1px solid #233a56;border-radius:10px;touch-action:pan-y}
-.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin-top:10px}
-.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-.stat{background:#0a1728;padding:11px;border-radius:10px;border:1px solid #203651}
-.stat strong{display:block;margin-top:5px;font-size:17px}
-.notice{background:#0a1728;border:1px solid #314963;border-radius:10px;padding:12px;line-height:1.5;color:#c5d4e7;font-size:12px}
-.model{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}
-.model:last-child{border:0}.switch{min-width:60px}.switch.on{background:#145b48;color:#c9ffeb}
-@media(min-width:700px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}canvas{height:500px}}
-</style></head>
-<body><main>
-<header><div><h1>🟡 AL GOLD AI</h1><small>Candlestick terminal · build 3.0</small></div><span class="muted">● SIMULYATSIYA GRAFIGI</span></header>
-
+:root{color-scheme:dark;--bg:#07111d;--panel:#101f30;--panel2:#0b1826;--line:#263b51;--text:#eaf2fb;--muted:#91a7bd;--gold:#f3c969;--green:#21c997;--red:#f06473;--blue:#58aaff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,-apple-system,Segoe UI,Arial,sans-serif}button,input,select{font:inherit}button{cursor:pointer;border:1px solid var(--line);border-radius:9px;padding:9px 12px;background:#1a3046;color:var(--text);font-weight:650}button:disabled{opacity:.4;cursor:not-allowed}.active{background:var(--gold);border-color:var(--gold);color:#17130a}.wrap{max-width:1240px;margin:auto;padding:12px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px 2px 14px}.brand{font-size:21px;font-weight:850;color:var(--gold);letter-spacing:.3px}.sub,.muted,small{color:var(--muted)}.status{font-size:12px;border:1px solid #725d2d;color:#f4d88f;background:#332a17;padding:6px 9px;border-radius:20px}.layout{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(270px,.85fr);gap:12px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px;margin-bottom:12px;min-width:0}.panel h2{font-size:15px;margin:0 0 12px}.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.price{font-size:26px;font-weight:800;color:var(--gold);margin:4px 0}.tiny{font-size:11px;color:var(--muted)}.controls{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.chartbox{height:480px;overflow:hidden;border-radius:10px;background:#081521;border:1px solid var(--line)}.chartbox iframe{width:100%;height:100%;border:0}.notice{background:#0a1927;border:1px solid #2a4359;border-radius:10px;padding:10px;color:#c0d1e2;font-size:12px;line-height:1.55}.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.stat{padding:10px;background:var(--panel2);border:1px solid #20364b;border-radius:10px;min-width:0}.stat b{display:block;font-size:17px;margin-top:5px;overflow-wrap:anywhere}.tabs button{padding:8px 10px}.field{display:flex;flex-direction:column;gap:5px;margin:9px 0}.field label{font-size:12px;color:var(--muted)}input,select{width:100%;background:#081725;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px}.switchrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid #24394d}.switchrow:last-child{border:0}.toggle{min-width:57px;padding:7px}.toggle.on{background:#145b48;border-color:#247b61;color:#d6fff0}.buy{background:#126348;border-color:#1b8c65}.sell{background:#742c3a;border-color:#a34354}.wide{width:100%}.pill{font-size:11px;border-radius:20px;padding:4px 8px;background:#1c3349;color:#b9cee1}.green{color:var(--green)}.red{color:var(--red)}.gold{color:var(--gold)}.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:12px}td,th{text-align:left;padding:9px 7px;border-bottom:1px solid #25394c;white-space:nowrap}th{color:var(--muted);font-weight:600}.empty{text-align:center;color:var(--muted);padding:18px}.foot{padding:8px 2px 24px;color:var(--muted);font-size:11px;line-height:1.5}.modebtn{flex:1}.lock{color:#ffcf8a}.riskline{height:7px;background:#26394b;border-radius:8px;overflow:hidden}.riskline span{display:block;width:0;height:100%;background:var(--green)}@media(max-width:850px){.layout{grid-template-columns:1fr}.chartbox{height:410px}}@media(max-width:480px){.wrap{padding:9px}.chartbox{height:360px}.price{font-size:23px}.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}.panel{padding:11px}}
+</style>
+</head>
+<body><div class="wrap">
+<header class="top"><div><div class="brand">🟡 AL GOLD AI</div><div class="sub">XAUUSD · Multi-module trading terminal <span class="pill">build 4.0</span></div></div><div class="status" id="connectionStatus">● Broker: ulanmagan</div></header>
+<div class="notice" style="margin-bottom:12px"><b>Ulanish holati:</b> Grafik TradingView tashqi bozor oqimini ko‘rsatadi. Bu hali XM hisobingizning kotirovkasi emas. XM MT5 serveri ulanmaguncha real order yuborish bloklangan. Bu sahifada broker paroli yoki API kalitini kiritmang.</div>
+<div class="layout"><div>
 <section class="panel">
- <div class="row"><div><small>XAUUSD · DEMO OHLC</small><div class="price" id="lastPrice">—</div><small id="candleInfo">Sham ustiga bosing</small></div><div><small>O‘zgarish</small><div id="change" class="price">—</div></div></div>
- <div class="controls" id="timeframes">
-  <button class="active" data-tf="M1">M1</button><button data-tf="M5">M5</button><button data-tf="M15">M15</button><button data-tf="M30">M30</button><button data-tf="H1">H1</button><button data-tf="H4">H4</button>
- </div>
- <canvas id="chart" aria-label="Demo shamchali grafik"></canvas>
- <div class="legend"><span><i class="dot" style="background:var(--blue)"></i>Ko‘tarilish</span><span><i class="dot" style="background:var(--red)"></i>Pasayish</span><span><i class="dot" style="background:var(--gold)"></i>EMA 50</span><span><i class="dot" style="background:#b38cff"></i>EMA 200</span></div>
- <div class="controls"><button id="ema50" class="active">EMA 50 ON</button><button id="ema200" class="active">EMA 200 ON</button><button id="reset">Grafikni tiklash</button></div>
- <small>Grafikdagi OHLC qiymatlari sun’iy demo ma’lumotlaridir, jonli kotirovka emas.</small>
+<div class="row"><div><small>XAUUSD · GOLD</small><div class="price">Oltin bozori</div><small>Manba: TradingView · broker narxidan farq qilishi mumkin</small></div><span class="pill">Chart feed</span></div>
+<div class="controls tabs" id="tfButtons"><button data-interval="1">M1</button><button data-interval="5">M5</button><button data-interval="15" class="active">M15</button><button data-interval="30">M30</button><button data-interval="60">H1</button><button data-interval="240">H4</button><button data-interval="D">D1</button></div>
+<div class="chartbox"><iframe id="tvChart" title="TradingView XAUUSD chart" loading="lazy" allowtransparency="true" src="https://www.tradingview.com/widgetembed/?frameElementId=tvChart&symbol=OANDA%3AXAUUSD&interval=15&hidesidetoolbar=0&symboledit=1&saveimage=0&toolbarbg=081521& studies=EMA%40tv-basicstudies%7CMACD%40tv-basicstudies%7CRSI%40tv-basicstudies&theme=dark&style=1&timezone=Etc%2FUTC&withdateranges=1&hideideas=1&locale=en"></iframe></div>
+<div class="tiny" style="margin-top:8px">Grafik va kotirovkalar TradingView provayderiga bog‘liq; XM hisobidagi ijro narxini kafolatlamaydi.</div>
 </section>
-
-<section class="panel"><h2>📊 Bozor ko‘rsatkichlari</h2><div class="grid">
- <div class="stat"><small>Oxirgi Close</small><strong id="sClose">—</strong></div>
- <div class="stat"><small>Oxirgi High</small><strong id="sHigh">—</strong></div>
- <div class="stat"><small>Oxirgi Low</small><strong id="sLow">—</strong></div>
- <div class="stat"><small>Ko‘rinayotgan shamlar</small><strong id="sCount">—</strong></div>
- </div></section>
-
-<section class="panel"><h2>🤖 7 ta model boshqaruvi</h2>
- <div class="controls"><button onclick="setAll(true)">Barchasini yoqish</button><button onclick="setAll(false)">Barchasini o‘chirish</button></div>
- <div id="models"></div>
- <div class="notice" id="modelSummary">Modellar faqat demo boshqaruv va namuna tahlili uchun.</div>
-</section>
-
-<section class="panel"><h2>🧪 Demo tahlil</h2><button onclick="runDemo()">Namunaviy tahlilni ishga tushirish</button><p id="analysis" class="notice">Tahlil hali ishga tushirilmagan.</p></section>
-<div class="notice"><b>Haqiqiy savdo haqida:</b> Ushbu kod faqat demo shamchali grafik va interfeysdir. U jonli XAUUSD narxini olmaydi, broker hisobiga ulanmaydi va order ochmaydi. Real ishlash uchun ishonchli market-data API, server tomondagi xavfsiz kalit boshqaruvi, broker API, autentifikatsiya, order tekshiruvlari va demo sinovlari alohida ishlab chiqilishi kerak. API kalitlarini HTML/JavaScript ichiga joylamang.</div>
-</main>
+<section class="panel"><h2>📈 Tahlil indikatorlari</h2><div class="grid3">
+<div class="stat"><small>EMA 50</small><b id="ema50v">Feed kerak</b></div><div class="stat"><small>EMA 200</small><b id="ema200v">Feed kerak</b></div><div class="stat"><small>RSI 14</small><b id="rsiv">Feed kerak</b></div><div class="stat"><small>MACD</small><b id="macdv">Feed kerak</b></div><div class="stat"><small>Trend</small><b id="trendv">Kutilmoqda</b></div><div class="stat"><small>Volatility</small><b id="volv">Kutilmoqda</b></div>
+</div><div class="tiny" style="margin-top:8px">Indikatorlar XM/MT5 tarixiy sham ma’lumotlari backend orqali ulangach hisoblanadi. Hozir qiymatlar uydirilmaydi.</div></section>
+<section class="panel"><h2>🧠 7 ta tahlil moduli</h2><div class="row" style="margin-bottom:8px"><small>Modullarni alohida boshqaring</small><div class="controls" style="margin:0"><button id="allOn">Barchasini yoqish</button><button id="allOff">O‘chirish</button></div></div><div id="modules"></div><div class="notice" id="consensus" style="margin-top:10px">Tahlil modullari interfeysi tayyor. Real hisob signali uchun serverdagi indikatorlar va yangiliklar oqimi hali ulanmagan.</div></section>
+<section class="panel"><h2>📰 Iqtisodiy yangiliklar</h2><div class="row"><span class="muted">Forex Factory / iqtisodiy kalendar ulanishi kutilmoqda</span><span class="pill lock">Backend kerak</span></div><p class="tiny">Yangiliklar moduli hozircha savdo qarori bermaydi. Serverga ishonchli iqtisodiy kalendar manbasi ulangandan keyin yuqori ta’sirli USD voqealari va oltin uchun xavf oynalari ko‘rsatiladi.</p></section>
+</div>
+<aside>
+<section class="panel"><h2>👤 Hisob rejimi</h2><div class="controls"><button class="modebtn active" id="demoMode">DEMO</button><button class="modebtn" id="realMode">REAL</button></div><div class="stat"><small>Tanlangan rejim</small><b id="modeLabel" class="green">DEMO hisob</b></div><p id="modeInfo" class="tiny">Demo rejim interfeysi. Brokerga ulanmagan — orderlar haqiqiy hisobga yuborilmaydi.</p><div id="realAck" class="notice" hidden><b class="lock">Real hisob xavfsizlik sharti</b><p>Real rejim tanlandi, ammo MT5 bridge ulanmagan. Savdo yuborish yopiq. Ulanishdan keyin risk hujjati va alohida tasdiq talab qilinadi.</p><label><input type="checkbox" id="riskAck" style="width:auto"> Real savdoda mablag‘ yo‘qotish xavfi borligini tushunaman.</label></div></section>
+<section class="panel"><h2>⚖️ Risk boshqaruvi</h2><div class="field"><label>Har bir savdo uchun risk (%)</label><input id="riskPct" type="number" min=".1" max="2" step=".1" value="0.5"></div><div class="field"><label>Kunlik maksimal zarar (%)</label><input id="dailyLoss" type="number" min="1" max="5" step=".5" value="2"></div><div class="field"><label>Bir vaqtdagi maksimal pozitsiya</label><select id="maxPos"><option>1</option><option selected>2</option><option>3</option></select></div><div class="notice">Tavsiya etilgan xavfsiz boshlang‘ich chegaralar: 0.5% risk va 2% kunlik zarar limiti. Bu sozlamalar hozircha saqlanadigan interfeys qiymatlari, brokerda majburiy qo‘llanmaydi.</div></section>
+<section class="panel"><h2>🎯 Order oynasi</h2><div class="field"><label>Instrument</label><select disabled><option>XAUUSD</option></select></div><div class="field"><label>Hajm (lot)</label><input id="lots" type="number" min=".01" max="100" step=".01" value=".01"></div><div class="field"><label>Stop Loss (narx)</label><input id="sl" type="number" step=".01" placeholder="Majburiy — backend ulanishida"></div><div class="field"><label>Take Profit (narx)</label><input id="tp" type="number" step=".01" placeholder="Ixtiyoriy"></div><div class="grid2"><button class="buy" id="buyBtn" disabled>BUY</button><button class="sell" id="sellBtn" disabled>SELL</button></div><p class="tiny" id="orderState">Broker ulanmagan: orderlar hozircha o‘chiq.</p></section>
+<section class="panel"><h2>🧾 Pozitsiyalar / tarix</h2><div class="grid2"><div class="stat"><small>Ochiq pozitsiya</small><b>0</b></div><div class="stat"><small>Bugungi natija</small><b>—</b></div></div><div class="empty">MT5 hisob ulanishi kutilmoqda</div></section>
+<section class="panel"><h2>⏯️ Avtomatik savdo</h2><div class="row"><span>Bot holati</span><span class="pill lock">Hozircha o‘chiq</span></div><button class="wide" disabled style="margin-top:10px">MT5 server ulangandan keyin yoqiladi</button><p class="tiny">Bot faqat serverda ishlaydi; telefon brauzerini ochiq qoldirish shart bo‘lmasligi uchun doimiy VPS/backend kerak.</p></section>
+</aside></div>
+<footer class="foot">AL GOLD AI · Build 4.0 · GitHub Pages frontend. Hozircha broker autentifikatsiyasi, real order ijrosi, serverdagi 7 mustaqil AI agenti va yangiliklar API mavjud emas. Demo/Real tugmalari interfeys tanlovidir; real savdo yoqilganini anglatmaydi. Hech qachon broker parolingizni ushbu sahifaga yozmang.</footer>
+</div>
 <script>
 const $=id=>document.getElementById(id);
-const N=240, names=["Trend AI","Scalping AI","News AI","Technical AI","Price Action AI","Volatility AI","Risk Guard AI"];
-let enabled=JSON.parse(localStorage.getItem("algold_enabled_v3")||"null")||names.map(()=>true);
-let tf="M1",show50=true,show200=true,offset=0,selected=N-1;
-let seed=0;function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;}
-function makeData(){
- seed=20261220;let p=2650,arr=[];
- for(let i=0;i<N;i++){let drift=(rand()-.49)*2.2;let o=p,c=o+drift,h=Math.max(o,c)+rand()*1.15,l=Math.min(o,c)-rand()*1.15;arr.push({o,h,l,c});p=c;}
- return arr;
-}
-let candles=makeData();
-function ema(period){let k=2/(period+1),out=[],v=candles[0].c;for(let i=0;i<candles.length;i++){v=i===0?candles[i].c:candles[i].c*k+v*(1-k);out.push(v)}return out;}
-function draw(){
- const canvas=$("chart"),rect=canvas.getBoundingClientRect(),dpr=window.devicePixelRatio||1;
- canvas.width=Math.max(1,Math.floor(rect.width*dpr));canvas.height=Math.max(1,Math.floor(rect.height*dpr));
- const ctx=canvas.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);
- const W=rect.width,H=rect.height,left=8,right=60,top=14,bottom=24,cw=W-left-right,ch=H-top-bottom;
- ctx.clearRect(0,0,W,H);ctx.fillStyle="#081525";ctx.fillRect(0,0,W,H);
- const count=Math.min(75,Math.floor(cw/7)),start=Math.max(0,N-count-offset),end=Math.min(N,start+count),data=candles.slice(start,end);
- if(!data.length)return;
- let min=Math.min(...data.map(x=>x.l)),max=Math.max(...data.map(x=>x.h)),pad=(max-min)*.08||1;min-=pad;max+=pad;
- const y=v=>top+(max-v)/(max-min)*ch,step=cw/data.length,body=Math.max(3,step*.62);
- ctx.font="10px Arial";ctx.textAlign="right";ctx.fillStyle="#9db0c9";
- for(let i=0;i<=5;i++){let yy=top+ch*i/5,val=max-(max-min)*i/5;ctx.strokeStyle="#1d3047";ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(W-right,yy);ctx.stroke();ctx.fillText(val.toFixed(2),W-5,yy+3);}
- // time axis
- for(let i=0;i<data.length;i+=Math.max(1,Math.floor(data.length/6))){let x=left+i*step;ctx.strokeStyle="#14263c";ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,top+ch);ctx.stroke();}
- const drawEma=(period,color)=>{let vals=ema(period);ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=1.5;let started=false;for(let i=start;i<end;i++){let x=left+(i-start+.5)*step,yy=y(vals[i]);if(!started){ctx.moveTo(x,yy);started=true}else ctx.lineTo(x,yy)}ctx.stroke()};
- if(show200)drawEma(200,"#b38cff");if(show50)drawEma(50,"#f0c45c");
- data.forEach((c,j)=>{let x=left+(j+.5)*step,up=c.c>=c.o,color=up?"#279cff":"#f05268";ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(x,y(c.h));ctx.lineTo(x,y(c.l));ctx.stroke();let yy=Math.min(y(c.o),y(c.c)),hh=Math.max(1.5,Math.abs(y(c.o)-y(c.c)));ctx.fillRect(x-body/2,yy,body,hh);if(start+j===selected){ctx.strokeStyle="#fff";ctx.lineWidth=1;ctx.strokeRect(x-body/2-2,yy-2,body+4,hh+4)}});
- const last=candles[N-1],lastY=y(last.c);ctx.setLineDash([4,3]);ctx.strokeStyle="#f0c45c";ctx.beginPath();ctx.moveTo(left,lastY);ctx.lineTo(W-right,lastY);ctx.stroke();ctx.setLineDash([]);
- ctx.fillStyle="#f0c45c";ctx.fillRect(W-right,lastY-9,right,18);ctx.fillStyle="#07111f";ctx.textAlign="center";ctx.fillText(last.c.toFixed(2),W-right/2,lastY+3);
- $("lastPrice").textContent=last.c.toFixed(2);let diff=last.c-candles[N-2].c;$("change").textContent=(diff>=0?"+":"")+diff.toFixed(2);$("change").style.color=diff>=0?"#279cff":"#f05268";
- $("sClose").textContent=last.c.toFixed(2);$("sHigh").textContent=last.h.toFixed(2);$("sLow").textContent=last.l.toFixed(2);$("sCount").textContent=data.length;
-}
-function selectAt(e){const r=$("chart").getBoundingClientRect(),x=e.clientX-r.left,left=8,right=60,count=Math.min(75,Math.floor((r.width-left-right)/7)),start=Math.max(0,N-count-offset),idx=Math.max(0,Math.min(count-1,Math.floor((x-left)/((r.width-left-right)/count)))),c=candles[start+idx];if(!c)return;selected=start+idx;$("candleInfo").textContent=`O ${c.o.toFixed(2)} · H ${c.h.toFixed(2)} · L ${c.l.toFixed(2)} · C ${c.c.toFixed(2)}`;draw();}
-$("chart").addEventListener("click",selectAt);
-$("chart").addEventListener("wheel",e=>{e.preventDefault();offset=Math.max(0,Math.min(N-20,offset+(e.deltaY>0?8:-8)));draw()},{passive:false});
-$("timeframes").addEventListener("click",e=>{let b=e.target.closest("button[data-tf]");if(!b)return;tf=b.dataset.tf;document.querySelectorAll("#timeframes button").forEach(x=>x.classList.toggle("active",x===b));draw();});
-$("ema50").onclick=()=>{show50=!show50;$("ema50").classList.toggle("active",show50);$("ema50").textContent="EMA 50 "+(show50?"ON":"OFF");draw()};
-$("ema200").onclick=()=>{show200=!show200;$("ema200").classList.toggle("active",show200);$("ema200").textContent="EMA 200 "+(show200?"ON":"OFF");draw()};
-$("reset").onclick=()=>{offset=0;selected=N-1;draw()};
-function renderModels(){$("models").innerHTML=names.map((n,i)=>`<div class="model"><span>${i+1}. ${n}</span><button class="switch ${enabled[i]?"on":""}" onclick="toggle(${i})">${enabled[i]?"ON":"OFF"}</button></div>`).join("");localStorage.setItem("algold_enabled_v3",JSON.stringify(enabled));$("modelSummary").textContent=`Faol modellar: ${enabled.filter(Boolean).length}/7. O‘zgarishlar ushbu qurilmada saqlanadi.`}
-function toggle(i){enabled[i]=!enabled[i];renderModels()}
-function setAll(v){enabled=enabled.map(()=>v);renderModels()}
-function runDemo(){let active=enabled.filter(Boolean).length;if(!active){$("analysis").textContent="Tahlil uchun kamida bitta modelni yoqing.";return;}let last=candles[N-1],prev=candles[N-2],trend=last.c>=prev.c?"ko‘tarilgan":"pasaygan";$("analysis").textContent=`${active} ta model faol. Demo shamlar bo‘yicha oxirgi sham ${trend}. Bu jonli bozor tahlili yoki savdo signali emas.`}
-window.addEventListener("resize",draw);renderModels();draw();
-</script></body></html>
+const moduleNames=["Trend AI","Scalping AI","News AI","Technical AI","Price Action AI","Volatility AI","Risk Guard AI"];
+let states=JSON.parse(localStorage.getItem("algold_modules_v4")||"null")||moduleNames.map(()=>true);
+let mode="DEMO";
+function renderModules(){ $("modules").innerHTML=moduleNames.map((n,i)=>'<div class="switchrow"><span>'+(i+1)+'. '+n+'</span><button class="toggle '+(states[i]?"on":"")+'" data-i="'+i+'">'+(states[i]?"YOQILGAN":"O‘CHIQ")+'</button></div>').join("");$("modules").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{let i=+b.dataset.i;states[i]=!states[i];saveModules()}));$("consensus").textContent="Faol modullar: "+states.filter(Boolean).length+"/7. Ular hozircha boshqaruv interfeysi; backend AI tahlili ulanmagan."; }
+function saveModules(){localStorage.setItem("algold_modules_v4",JSON.stringify(states));renderModules()}
+$("allOn").onclick=()=>{states=states.map(()=>true);saveModules()};
+$("allOff").onclick=()=>{states=states.map(()=>false);saveModules()};
+function setMode(m){mode=m;$("demoMode").classList.toggle("active",m==="DEMO");$("realMode").classList.toggle("active",m==="REAL");$("modeLabel").textContent=m==="DEMO"?"DEMO hisob":"REAL hisob tanlandi";$("modeLabel").className=m==="DEMO"?"green":"lock";$("realAck").hidden=m!=="REAL";$("modeInfo").textContent=m==="DEMO"?"Demo rejim tanlandi. Brokerga ulanmagan — real orderlar yuborilmaydi.":"Real rejim tanlandi, lekin XM MT5 bridge/server ulanmagani uchun savdo ijrosi bloklangan.";$("orderState").textContent=m==="DEMO"?"Demo interfeys: order simulyatsiyasi backend ulanmaguncha mavjud emas.":"Real orderlar xavfsizlik va MT5 ulanishi tugamaguncha bloklangan.";}
+$("demoMode").onclick=()=>setMode("DEMO");$("realMode").onclick=()=>setMode("REAL");
+$("tfButtons").addEventListener("click",e=>{let b=e.target.closest("button[data-interval]");if(!b)return;document.querySelectorAll("#tfButtons button").forEach(x=>x.classList.toggle("active",x===b));let url=new URL("https://www.tradingview.com/widgetembed/");url.searchParams.set("symbol","OANDA:XAUUSD");url.searchParams.set("interval",b.dataset.interval);url.searchParams.set("theme","dark");url.searchParams.set("style","1");url.searchParams.set("timezone","Etc/UTC");url.searchParams.set("locale","en");url.searchParams.set("withdateranges","1");url.searchParams.set("hideideas","1");url.searchParams.set("hidesidetoolbar","0");$("tvChart").src=url.toString();});
+$("buyBtn").onclick=$("sellBtn").onclick=()=>alert("Broker server ulanmagan. Order yuborilmadi.");
+$("riskPct").addEventListener("change",e=>{let v=+e.target.value;if(v<.1||v>2){e.target.value=.5;alert("Risk 0.1%–2% oralig‘ida bo‘lishi kerak.");}});
+$("dailyLoss").addEventListener("change",e=>{let v=+e.target.value;if(v<1||v>5){e.target.value=2;alert("Kunlik zarar limiti 1%–5% oralig‘ida bo‘lishi kerak.");}});
+renderModules();
+</script>
+</body></html>
