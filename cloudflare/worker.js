@@ -10,9 +10,8 @@ const MODULES = [
 ];
 
 function cors(origin) {
-  const allowed = origin === ALLOWED_ORIGIN;
   return {
-    "Access-Control-Allow-Origin": allowed ? origin : "null",
+    "Access-Control-Allow-Origin": origin === ALLOWED_ORIGIN ? origin : "null",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
     "Access-Control-Max-Age": "86400",
@@ -26,28 +25,27 @@ function json(data, status, origin) {
       "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }
   });
 }
-async function runOpenRouter(env, module, task, snapshot) {
-  const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+async function runGemini(env, module, task, snapshot) {
+  const model = env.GEMINI_MODEL || "gemini-2.5-flash";
+  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" +
+    encodeURIComponent(model) + ":generateContent", {
     method: "POST",
-    headers: {
-      "Authorization": "Bearer " + env.OPENROUTER_API_KEY,
-      "Content-Type": "application/json",
-      "HTTP-Referer": ALLOWED_ORIGIN,
-      "X-Title": "AL GOLD AI"
-    },
+    headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
     body: JSON.stringify({
-      model: env.OPENROUTER_MODEL || "openrouter/free",
-      temperature: 0.1,
-      max_tokens: 350,
-      messages: [
-        { role: "system", content: "You are a cautious XAUUSD analysis module. Use only the supplied snapshot. Never invent prices, indicators, news or events. Never claim certainty and never place orders. Return concise JSON with direction (BUY/SELL/WAIT), confidence (0-100), and reason. If data is missing, return WAIT and explain." },
-        { role: "user", content: "Module: " + module + "\nTask: " + task + "\nSnapshot: " + JSON.stringify(snapshot) }
-      ]
+      systemInstruction: { parts: [{ text:
+        "You are one cautious independent XAUUSD analysis module. Use only the supplied market snapshot. Never invent prices, indicators, news or events. Never claim certainty, promise profit, or place orders. Return concise plain text in Uzbek with direction BUY, SELL or WAIT, confidence 0-100, and evidence/reason. Missing or stale data means WAIT. This is analysis, not financial advice."
+      }]},
+      contents: [{ role: "user", parts: [{ text:
+        "Module: " + module + "\nTask: " + task + "\nSnapshot: " + JSON.stringify(snapshot)
+      }]}],
+      generationConfig: { temperature: 0.1, maxOutputTokens: 350 }
     })
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error?.message || ("OpenRouter HTTP " + response.status));
-  return data.choices?.[0]?.message?.content || "No model response";
+  if (!response.ok) throw new Error(data.error?.message || ("Gemini HTTP " + response.status));
+  const text = data.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("\n").trim();
+  if (!text) throw new Error("Gemini returned no analysis");
+  return text;
 }
 
 export default {
@@ -60,61 +58,72 @@ export default {
     }
     if (origin && origin !== ALLOWED_ORIGIN) return json({ ok: false, error: "origin_not_allowed" }, 403, origin);
 
+    if (url.pathname === "/health" || url.pathname === "/api/health") {
+      return json({
+        ok: true, service: "AL GOLD AI Cloudflare gateway",
+        provider: "Google Gemini", ai_configured: Boolean(env.GEMINI_API_KEY),
+        model: env.GEMINI_MODEL || "gemini-2.5-flash",
+        bridge_connected: Boolean(env.MT5_BRIDGE_URL && env.MT5_BRIDGE_TOKEN),
+        execution_enabled: false,
+        message: "AI gateway status only; broker feed and order execution require a separately configured MT5 bridge."
+      }, 200, origin);
+    }
+
     if (url.pathname === "/api/ai-status" && request.method === "GET") {
-      return json({ ok: true, provider: "OpenRouter", configured: Boolean(env.OPENROUTER_API_KEY),
-        model: env.OPENROUTER_MODEL || "openrouter/free", modules: MODULES.length }, 200, origin);
+      return json({ ok: true, provider: "Google Gemini", configured: Boolean(env.GEMINI_API_KEY),
+        model: env.GEMINI_MODEL || "gemini-2.5-flash", modules: MODULES.length,
+        execution_enabled: false }, 200, origin);
     }
 
     if (url.pathname === "/api/ai-analyze" && request.method === "POST") {
-      if (!env.OPENROUTER_API_KEY) return json({ ok: false, error: "openrouter_key_missing",
-        message: "Cloudflare Worker Secrets ichida OPENROUTER_API_KEY sozlanmagan." }, 503, origin);
+      if (!env.GEMINI_API_KEY) return json({ ok: false, error: "gemini_key_missing",
+        message: "Cloudflare Worker Secrets ichida GEMINI_API_KEY sozlanmagan." }, 503, origin);
       let payload;
       try { payload = await request.json(); } catch { return json({ ok: false, error: "invalid_json" }, 400, origin); }
       const snapshot = payload?.snapshot;
-      if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) {
-        return json({ ok: false, error: "market_snapshot_required",
-          message: "Avval MT5 bridge orqali real bozor snapshoti kerak." }, 400, origin);
+      if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot) ||
+          snapshot.symbol !== "XAUUSD" || !Array.isArray(snapshot.bars) || snapshot.bars.length < 20) {
+        return json({ ok: false, error: "valid_market_snapshot_required",
+          message: "AI tahlili uchun MT5 bridge orqali kamida 20 ta haqiqiy XAUUSD sham ma'lumoti kerak." }, 400, origin);
       }
       const active = Array.isArray(payload.active_modules) ? payload.active_modules : MODULES.map(x => x[0]);
       const selected = MODULES.filter(x => active.includes(x[0]));
+      if (!selected.length) return json({ ok: false, error: "no_active_modules" }, 400, origin);
       const results = await Promise.all(selected.map(async ([name, task]) => {
-        try { return { module: name, available: true, model: env.OPENROUTER_MODEL || "openrouter/free",
-          analysis: await runOpenRouter(env, name, task, snapshot) }; }
+        try { return { module: name, available: true, model: env.GEMINI_MODEL || "gemini-2.5-flash",
+          analysis: await runGemini(env, name, task, snapshot) }; }
         catch (error) { return { module: name, available: false, error: String(error.message || error).slice(0, 240) }; }
       }));
-      return json({ ok: true, provider: "OpenRouter", requested_modules: selected.length,
-        available_modules: results.filter(x => x.available).length, results,
-        execution_enabled: false,
-        notice: "AI xulosalari tahlil uchun. Bu avtomatik order yoki kafolatlangan signal emas." }, 200, origin);
+      const available = results.filter(x => x.available).length;
+      return json({ ok: true, provider: "Google Gemini", requested_modules: selected.length,
+        available_modules: available, results, execution_enabled: false,
+        consensus: "Avtomatik umumiy signal hozircha chiqarilmaydi: barcha modullar javobi va risk qoidalari tekshirilishi kerak.",
+        notice: "AI xulosalari faqat tahlil uchun. Avtomatik order ijrosi o‘chiq." }, 200, origin);
     }
 
     if (request.method !== "GET") return json({ ok: false, error: "method_not_allowed" }, 405, origin);
-    if (![ "/health", "/api/health", "/api/market", "/api/analyze" ].includes(url.pathname))
+    if (!["/api/market", "/api/analyze", "/api/quotes", "/api/candles"].includes(url.pathname))
       return json({ ok: false, error: "not_found" }, 404, origin);
-
     if (!env.MT5_BRIDGE_URL || !env.MT5_BRIDGE_TOKEN) {
-      return json({
-        ok: url.pathname === "/health" || url.pathname === "/api/health",
-        service: "AL GOLD AI Cloudflare gateway",
-        bridge_connected: false, market_data: "unavailable", execution_enabled: false,
-        openrouter_configured: Boolean(env.OPENROUTER_API_KEY),
-        message: "MT5 bridge is not configured. No live broker feed or orders are active."
-      }, url.pathname === "/health" || url.pathname === "/api/health" ? 200 : 503, origin);
+      return json({ ok: false, bridge_connected: false, execution_enabled: false,
+        error: "bridge_not_configured",
+        message: "MT5 bridge hali sozlanmagan. Sun'iy narx yoki sham ma'lumoti qaytarilmaydi." }, 503, origin);
     }
-    const path = url.pathname === "/health" ? "/api/health" : url.pathname;
     const base = env.MT5_BRIDGE_URL.replace(/\/+$/, "");
     try {
-      const upstream = await fetch(base + path + url.search, {
+      const upstream = await fetch(base + url.pathname + url.search, {
         method: "GET",
         headers: { "Authorization": "Bearer " + env.MT5_BRIDGE_TOKEN },
         signal: AbortSignal.timeout(10000), redirect: "manual"
       });
-      if (upstream.status >= 300 && upstream.status < 400) return json({ ok: false, error: "bridge_redirect_blocked" }, 502, origin);
+      if (upstream.status >= 300 && upstream.status < 400)
+        return json({ ok: false, error: "bridge_redirect_blocked" }, 502, origin);
       return new Response(await upstream.text(), { status: upstream.status,
         headers: { ...cors(origin), "Content-Type": upstream.headers.get("Content-Type") || "application/json",
           "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
     } catch {
-      return json({ ok: false, bridge_connected: false, execution_enabled: false, error: "bridge_unreachable" }, 502, origin);
+      return json({ ok: false, bridge_connected: false, execution_enabled: false,
+        error: "bridge_unreachable" }, 502, origin);
     }
   }
 };
