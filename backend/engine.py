@@ -11,6 +11,7 @@ import pandas as pd
 from dotenv import load_dotenv
 from flask import Flask, jsonify, request
 from flask_cors import CORS
+from ai_providers import run_free_ai_modules
 
 load_dotenv()
 app = Flask(__name__)
@@ -205,6 +206,29 @@ def market():
         "bars": [{"time": r.time.isoformat(), "open": float(r.open), "high": float(r.high),
                   "low": float(r.low), "close": float(r.close), "tick_volume": int(r.tick_volume)}
                  for r in df.tail(250).itertuples()})
+
+
+@app.post("/api/ai-analyze")
+def ai_analyze():
+    denied = require_token()
+    if denied:
+        return denied
+    payload = request.get_json(silent=True) or {}
+    # The caller supplies a snapshot from the authenticated MT5 bridge.
+    # AI providers never receive account credentials or order permissions.
+    results = run_free_ai_modules(payload)
+    available = [item for item in results if item.get("available")]
+    return jsonify({
+        "providers_configured": {
+            "gemini": bool(os.getenv("GEMINI_API_KEY")),
+            "groq": bool(os.getenv("GROQ_API_KEY"))
+        },
+        "requested_modules": 7,
+        "available_modules": len(available),
+        "results": results,
+        "execution_enabled": False,
+        "notice": "AI fikrlari mustaqil tahlil; ular order bermaydi va kafolatlangan signal emas."
+    })
 
 
 @app.get("/api/analyze")
