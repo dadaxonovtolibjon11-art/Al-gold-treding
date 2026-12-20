@@ -54,3 +54,12 @@ M1, M5, M15, M30, H1, H4, D1.
 - CORS: set ALLOWED_ORIGIN to exact GitHub Pages origin.
 
 Official reference: https://www.mql5.com/en/docs/python_metatrader5
+
+
+## Unattended demo paper trading (new)
+
+`paper_trader.py` is a separate, continuously running PAPER simulator. It reads only completed M1/M5/M15/M30 candles from the locally logged-in MT5 terminal, applies an EMA9/EMA21 cross with an RSI filter, uses a 1.5 ATR stop and 2R target, and records simulated outcomes in `paper_trades.sqlite3`. If the daily paper result reaches -2R, it pauses new entries for that UTC day. If stop and target are both touched in one candle, it assumes the stop was hit first.
+
+Start it with `3-START-PAPER-TRADER.bat`. Keep the Windows machine/VPS, MT5 desktop terminal and this process running. To run while the phone is off, this must be installed on an always-on Windows VPS; GitHub Pages and a Cloudflare Worker alone cannot host the MT5 terminal process. Configure Windows Task Scheduler to start MT5 and this launcher at user logon, and verify the demo terminal reconnects after reboot.
+
+**Strict boundary:** this worker never calls `mt5.order_send()`, never places demo or real broker orders, and is not evidence of profitability. It is a paper-trading soak test only. The SQLite results are simulated price-point/R multiples, not broker account P/L. Do not enable real trading from this script.
