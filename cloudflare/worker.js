@@ -102,7 +102,7 @@ export default {
       }, url.pathname === "/health" || url.pathname === "/api/health" ? 200 : 503, origin);
     }
     const path = url.pathname === "/health" ? "/api/health" : url.pathname;
-    const base = env.MT5_BRIDGE_URL.replace(/\\/+$/, "");
+    const base = env.MT5_BRIDGE_URL.replace(/\/+$/, "");
     try {
       const upstream = await fetch(base + path + url.search, {
         method: "GET",
