@@ -17,6 +17,7 @@ Telefon uchun XAUUSD tahlil paneli va Cloudflare Worker API.
 ## Hozirgi cheklovlar
 
 - `/health` Worker ishlayotganini va AI secret mavjudligini bildiradi.
+- `/api/binance/klines?symbol=BTCUSDT&interval=15m&limit=200` bepul Binance public API orqali BTCUSDT shamlarini qaytaradi; faqat bozor ma’lumotini o‘qiydi, order yubormaydi.
 - `/api/market` ataylab 503 qaytaradi: MT5 market bridge ulanmagan.
 - `/api/ai-analyze` ham bridge ulanmaguncha bloklangan. Sun’iy narxlar bilan tahlil yoki order bajarilmaydi.
 - Bu Worker hech qanday broker orderini yubormaydi.
