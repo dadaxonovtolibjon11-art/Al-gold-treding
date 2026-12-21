@@ -11,13 +11,16 @@ This Worker is an HTTPS gateway for the GitHub Pages interface. It can call Open
 5. Open Worker **Settings → Variables and Secrets** and add:
    - `OPENROUTER_API_KEY` — **Secret**, paste the OpenRouter key here. Never put it in GitHub or the website.
    - `OPENROUTER_MODEL` — optional text variable; default is `openrouter/free`.
+   - Optional model overrides (plain text model IDs, not secrets): `OPENROUTER_MODEL_TREND`, `OPENROUTER_MODEL_SCALPING`, `OPENROUTER_MODEL_NEWS`, `OPENROUTER_MODEL_TECHNICAL`, `OPENROUTER_MODEL_PRICE_ACTION`, `OPENROUTER_MODEL_VOLATILITY`, `OPENROUTER_MODEL_RISK`.
 6. Save and deploy if Cloudflare asks.
+
+Each module can use a different OpenRouter model ID. If no per-module override is set, it uses `OPENROUTER_MODEL`, then `openrouter/free`. Using paid models can consume credits; set an OpenRouter key limit and review usage before enabling them.
 
 ## Test
 
 Open `https://YOUR-WORKER-NAME.YOUR-SUBDOMAIN.workers.dev/api/health`.
 
-Expected: `ai_configured: true` after the secret is saved; `bridge_connected: false` until a separate MT5 bridge is configured; `execution_enabled: false`.
+Expected: `ai_configured: true` after the secret is saved; `bridge_connected: false` until a separate MT5 bridge is configured; `execution_enabled: false`. The response also lists the model assigned to each analysis module.
 
 ## MT5 bridge
 
