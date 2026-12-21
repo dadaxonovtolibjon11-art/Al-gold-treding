@@ -89,6 +89,36 @@ export default {
       }
     }
 
+    if (url.pathname === "/api/binance/klines" && request.method === "GET") {
+      const symbol = (url.searchParams.get("symbol") || "BTCUSDT").toUpperCase();
+      const interval = url.searchParams.get("interval") || "15m";
+      const allowedSymbols = new Set(["BTCUSDT"]);
+      const allowedIntervals = new Set(["1m", "5m", "15m", "1h", "4h", "1d"]);
+      if (!allowedSymbols.has(symbol) || !allowedIntervals.has(interval)) {
+        return json({ ok: false, message: "Faqat BTCUSDT va ruxsat etilgan timeframe ishlaydi." }, 400, origin);
+      }
+      const requestedLimit = Number(url.searchParams.get("limit") || 200);
+      const limit = Number.isFinite(requestedLimit) ? Math.max(50, Math.min(500, Math.floor(requestedLimit))) : 200;
+      try {
+        const endpoint = "https://api.binance.com/api/v3/klines?symbol=" + symbol +
+          "&interval=" + interval + "&limit=" + limit;
+        const response = await fetch(endpoint, { headers: { "Accept": "application/json" } });
+        const payload = await response.json().catch(() => []);
+        if (!response.ok || !Array.isArray(payload)) {
+          return json({ ok: false, message: "Binance bozor ma’lumotini qaytarmadi.", upstream_status: response.status }, 502, origin);
+        }
+        const bars = payload.map(k => ({
+          time: Math.floor(k[0] / 1000),
+          open: Number(k[1]), high: Number(k[2]), low: Number(k[3]),
+          close: Number(k[4]), volume: Number(k[5]),
+          close_time: Math.floor(k[6] / 1000)
+        }));
+        return json({ ok: true, source: "Binance public market data", symbol, interval, count: bars.length, bars }, 200, origin);
+      } catch (error) {
+        return json({ ok: false, message: "Binance bilan vaqtinchalik aloqa xatosi." }, 502, origin);
+      }
+    }
+
     if (url.pathname === "/api/market" || url.pathname === "/api/ai-analyze") {
       return json({
         ok: false,
