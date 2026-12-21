@@ -17,6 +17,8 @@
 <div class="controls tabs" id="tfButtons"><button data-interval="1">M1</button><button data-interval="5">M5</button><button data-interval="15" class="active">M15</button><button data-interval="30">M30</button><button data-interval="60">H1</button><button data-interval="240">H4</button><button data-interval="D">D1</button></div>
 <div class="chartbox"><iframe id="tvChart" title="TradingView XAUUSD chart" loading="lazy" allowtransparency="true" src="https://www.tradingview.com/widgetembed/?frameElementId=tvChart&symbol=OANDA%3AXAUUSD&interval=15&hidesidetoolbar=0&symboledit=1&saveimage=0&toolbarbg=081521& studies=EMA%40tv-basicstudies%7CMACD%40tv-basicstudies%7CRSI%40tv-basicstudies&theme=dark&style=1&timezone=Etc%2FUTC&withdateranges=1&hideideas=1&locale=en"></iframe></div>
 <div class="tiny" style="margin-top:8px">Grafik va kotirovkalar TradingView provayderiga bog‘liq; XM hisobidagi ijro narxini kafolatlamaydi.</div>
+<div class="controls" style="margin-top:12px"><button id="showGold" class="active">XAUUSD · Oltin</button><button id="showBTC">BTCUSDT · Bitcoin test</button></div>
+<div class="stat"><small id="marketCaption">Oltin grafigi</small><b id="marketPrice">BTC test uchun tugmani bosing</b><small id="marketMeta">BTC bozor ma’lumoti bepul Binance API orqali olinadi.</small></div>
 </section>
 <section class="panel"><h2>📈 Tahlil indikatorlari</h2><div class="grid3">
 <div class="stat"><small>EMA 50</small><b id="ema50v">Feed kerak</b></div><div class="stat"><small>EMA 200</small><b id="ema200v">Feed kerak</b></div><div class="stat"><small>RSI 14</small><b id="rsiv">Feed kerak</b></div><div class="stat"><small>MACD</small><b id="macdv">Feed kerak</b></div><div class="stat"><small>Trend</small><b id="trendv">Kutilmoqda</b></div><div class="stat"><small>Volatility</small><b id="volv">Kutilmoqda</b></div>
@@ -51,6 +53,43 @@ const $=id=>document.getElementById(id);
 const moduleNames=["Trend AI","Scalping AI","News AI","Technical AI","Price Action AI","Volatility AI","Risk Guard AI"];
 let states=JSON.parse(localStorage.getItem("algold_modules_v4")||"null")||moduleNames.map(()=>true);
 let mode="DEMO";
+let chartSymbol="OANDA:XAUUSD";
+let marketTimer=null;
+function currentBinanceInterval(){
+ const v=document.querySelector("#tfButtons button.active")?.dataset.interval||"15";
+ return ({"1":"1m","5":"5m","15":"15m","30":"15m","60":"1h","240":"4h","D":"1d"})[v]||"15m";
+}
+async function loadBtcMarket(){
+ const base=workerBase();
+ $("marketCaption").textContent="BTCUSDT · Binance public data";
+ if(!base){$("marketPrice").textContent="Worker manzili kiritilmagan";$("marketMeta").textContent="Cloudflare Worker HTTPS manzilini pastdagi API maydoniga kiriting.";return;}
+ $("marketPrice").textContent="Bozor ma’lumoti yuklanmoqda…";
+ try{
+  const interval=currentBinanceInterval();
+  const res=await fetch(base+"/api/binance/klines?symbol=BTCUSDT&interval="+interval+"&limit=200");
+  const data=await res.json();
+  if(!res.ok||!data.ok||!data.bars?.length) throw new Error(data.message||"Bozor ma’lumoti kelmadi");
+  const bars=data.bars, last=bars[bars.length-1], prev=bars[bars.length-2];
+  const change=prev?.close?((last.close-prev.close)/prev.close*100):0;
+  $("marketPrice").textContent=last.close.toLocaleString("en-US",{style:"currency",currency:"USD",maximumFractionDigits:2});
+  $("marketMeta").textContent="Binance · "+interval+" · "+bars.length+" sham · oxirgi sham o‘zgarishi "+change.toFixed(2)+"% · "+new Date(last.close_time*1000).toLocaleTimeString();
+ }catch(e){$("marketPrice").textContent="BTC ma’lumoti olinmadi";$("marketMeta").textContent=String(e.message||"API xatosi");}
+}
+function setChartInstrument(symbol){
+ chartSymbol=symbol;
+ const isBtc=symbol==="BINANCE:BTCUSDT";
+ $("showBTC").classList.toggle("active",isBtc);$("showGold").classList.toggle("active",!isBtc);
+ const active=document.querySelector("#tfButtons button.active")?.dataset.interval||"15";
+ const url=new URL("https://www.tradingview.com/widgetembed/");
+ url.searchParams.set("symbol",symbol);url.searchParams.set("interval",active);
+ url.searchParams.set("theme","dark");url.searchParams.set("style","1");url.searchParams.set("timezone","Etc/UTC");
+ url.searchParams.set("locale","en");url.searchParams.set("withdateranges","1");url.searchParams.set("hideideas","1");url.searchParams.set("hidesidetoolbar","0");
+ $("tvChart").src=url.toString();
+ if(isBtc){loadBtcMarket();if(marketTimer)clearInterval(marketTimer);marketTimer=setInterval(loadBtcMarket,60000);}
+ else{if(marketTimer)clearInterval(marketTimer);$("marketCaption").textContent="XAUUSD · Gold";$("marketPrice").textContent="Oltin grafigi";$("marketMeta").textContent="TradingView grafigi; Binance BTC ma’lumoti faqat BTC test rejimida."; }
+}
+$("showGold").onclick=()=>setChartInstrument("OANDA:XAUUSD");
+$("showBTC").onclick=()=>setChartInstrument("BINANCE:BTCUSDT");
 function renderModules(){ $("modules").innerHTML=moduleNames.map((n,i)=>'<div class="switchrow"><span>'+(i+1)+'. '+n+'</span><button class="toggle '+(states[i]?"on":"")+'" data-i="'+i+'">'+(states[i]?"YOQILGAN":"O‘CHIQ")+'</button></div>').join("");$("modules").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{let i=+b.dataset.i;states[i]=!states[i];saveModules()}));$("consensus").textContent="Faol modullar: "+states.filter(Boolean).length+"/7. Ular hozircha boshqaruv interfeysi; backend AI tahlili ulanmagan."; }
 function saveModules(){localStorage.setItem("algold_modules_v4",JSON.stringify(states));renderModules()}
 function workerBase(){return (localStorage.getItem(workerKey)||"").replace(/\\/+$/,"")}
@@ -60,7 +99,7 @@ $("allOn").onclick=()=>{states=states.map(()=>true);saveModules()};
 $("allOff").onclick=()=>{states=states.map(()=>false);saveModules()};
 function setMode(m){mode=m;$("demoMode").classList.toggle("active",m==="DEMO");$("realMode").classList.toggle("active",m==="REAL");$("modeLabel").textContent=m==="DEMO"?"DEMO hisob":"REAL hisob tanlandi";$("modeLabel").className=m==="DEMO"?"green":"lock";$("realAck").hidden=m!=="REAL";$("modeInfo").textContent=m==="DEMO"?"Demo rejim tanlandi. Brokerga ulanmagan — real orderlar yuborilmaydi.":"Real rejim tanlandi, lekin XM MT5 bridge/server ulanmagani uchun savdo ijrosi bloklangan.";$("orderState").textContent=m==="DEMO"?"Demo interfeys: order simulyatsiyasi backend ulanmaguncha mavjud emas.":"Real orderlar xavfsizlik va MT5 ulanishi tugamaguncha bloklangan.";}
 $("demoMode").onclick=()=>setMode("DEMO");$("realMode").onclick=()=>setMode("REAL");
-$("tfButtons").addEventListener("click",e=>{let b=e.target.closest("button[data-interval]");if(!b)return;document.querySelectorAll("#tfButtons button").forEach(x=>x.classList.toggle("active",x===b));let url=new URL("https://www.tradingview.com/widgetembed/");url.searchParams.set("symbol","OANDA:XAUUSD");url.searchParams.set("interval",b.dataset.interval);url.searchParams.set("theme","dark");url.searchParams.set("style","1");url.searchParams.set("timezone","Etc/UTC");url.searchParams.set("locale","en");url.searchParams.set("withdateranges","1");url.searchParams.set("hideideas","1");url.searchParams.set("hidesidetoolbar","0");$("tvChart").src=url.toString();});
+$("tfButtons").addEventListener("click",e=>{let b=e.target.closest("button[data-interval]");if(!b)return;document.querySelectorAll("#tfButtons button").forEach(x=>x.classList.toggle("active",x===b));let url=new URL("https://www.tradingview.com/widgetembed/");url.searchParams.set("symbol",chartSymbol);url.searchParams.set("interval",b.dataset.interval);url.searchParams.set("theme","dark");url.searchParams.set("style","1");url.searchParams.set("timezone","Etc/UTC");url.searchParams.set("locale","en");url.searchParams.set("withdateranges","1");url.searchParams.set("hideideas","1");url.searchParams.set("hidesidetoolbar","0");$("tvChart").src=url.toString();if(chartSymbol==="BINANCE:BTCUSDT")loadBtcMarket();});
 $("buyBtn").onclick=$("sellBtn").onclick=()=>alert("Broker server ulanmagan. Order yuborilmadi.");
 $("riskPct").addEventListener("change",e=>{let v=+e.target.value;if(v<.1||v>2){e.target.value=.5;alert("Risk 0.1%–2% oralig‘ida bo‘lishi kerak.");}});
 $("dailyLoss").addEventListener("change",e=>{let v=+e.target.value;if(v<1||v>5){e.target.value=2;alert("Kunlik zarar limiti 1%–5% oralig‘ida bo‘lishi kerak.");}});
