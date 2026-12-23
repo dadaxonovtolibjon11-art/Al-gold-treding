@@ -119,6 +119,85 @@ export default {
       }
     }
 
+    if (url.pathname === "/api/btc-ai-analyze" && request.method === "POST") {
+      if (!env.OPENROUTER_API_KEY) {
+        return json({ ok: false, message: "OPENROUTER_API_KEY secret sozlanmagan." }, 503, origin);
+      }
+      let body = {};
+      try { body = await request.json(); } catch {
+        return json({ ok: false, message: "JSON so‘rov noto‘g‘ri." }, 400, origin);
+      }
+      const allowedModules = new Set([
+        "Trend AI", "Scalping AI", "News AI", "Technical AI",
+        "Price Action AI", "Volatility AI", "Risk Guard AI"
+      ]);
+      const activeModules = Array.isArray(body.active_modules)
+        ? body.active_modules.filter(x => allowedModules.has(x)).slice(0, 7)
+        : ["Trend AI", "Technical AI", "Price Action AI", "Risk Guard AI"];
+      if (!activeModules.length) {
+        return json({ ok: false, message: "Kamida bitta ruxsat etilgan modulni tanlang." }, 400, origin);
+      }
+      try {
+        const interval = ["1m", "5m", "15m", "1h", "4h", "1d"].includes(body.interval) ? body.interval : "15m";
+        const endpoint = "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=" + interval + "&limit=200";
+        const marketResponse = await fetch(endpoint, { headers: { "Accept": "application/json" } });
+        const candles = await marketResponse.json().catch(() => []);
+        if (!marketResponse.ok || !Array.isArray(candles) || candles.length < 50) {
+          return json({ ok: false, message: "Binance'dan yetarli BTCUSDT sham ma’lumoti olinmadi." }, 502, origin);
+        }
+        const bars = candles.map(k => ({
+          time: Math.floor(k[0] / 1000), open: Number(k[1]), high: Number(k[2]),
+          low: Number(k[3]), close: Number(k[4]), volume: Number(k[5])
+        }));
+        const last = bars[bars.length - 1];
+        const previous = bars[bars.length - 2];
+        const prompt = {
+          symbol: "BTCUSDT", timeframe: interval, source: "Binance public spot candles",
+          latest_price: last.close,
+          latest_candle_change_percent: previous.close ? Number(((last.close - previous.close) / previous.close * 100).toFixed(3)) : 0,
+          candles: bars.slice(-100),
+          requested_modules: activeModules
+        };
+        const aiResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Authorization": "Bearer " + env.OPENROUTER_API_KEY,
+            "Content-Type": "application/json",
+            "HTTP-Referer": "https://dadaxonovtolibjon11-art.github.io/Al-gold-treding/",
+            "X-Title": "AL GOLD AI"
+          },
+          body: JSON.stringify({
+            model: env.OPENROUTER_MODEL || "openai/gpt-4o-mini",
+            messages: [
+              { role: "system", content: "You are a cautious market-analysis assistant. Analyze only the supplied real Binance BTCUSDT candles. Do not invent news, prices, indicators, or future certainty. This is analysis only: never claim to place orders. Return valid JSON with a results array; each item must have module, bias (bullish/bearish/neutral), confidence (0-100), analysis, invalidation, and risk_note. If evidence is weak, say neutral and low confidence. Scalping analysis must mention spread, fees, slippage and timeframe limitations. News AI must say live news was not supplied and must not fabricate news." },
+              { role: "user", content: "Analyze this market snapshot independently for each requested module. Return JSON only. " + JSON.stringify(prompt) }
+            ],
+            response_format: { type: "json_object" },
+            max_tokens: 1400,
+            temperature: 0.1
+          })
+        });
+        const aiPayload = await aiResponse.json().catch(() => ({}));
+        if (!aiResponse.ok) {
+          return json({ ok: false, message: aiPayload?.error?.message || "OpenRouter tahlil so‘rovini bajarmadi." }, 502, origin);
+        }
+        const content = aiPayload?.choices?.[0]?.message?.content || "";
+        let analysis;
+        try { analysis = JSON.parse(content); } catch {
+          return json({ ok: false, message: "AI javobi JSON formatida kelmadi." }, 502, origin);
+        }
+        const results = Array.isArray(analysis.results) ? analysis.results.filter(x => activeModules.includes(x.module)) : [];
+        return json({
+          ok: results.length > 0, symbol: "BTCUSDT", interval, source: "Binance public market data",
+          latest_price: last.close, available_modules: results.length,
+          requested_modules: activeModules.length, results,
+          trading_enabled: false, note: "Faqat tahlil. Brokerga order yuborilmaydi."
+        }, 200, origin);
+      } catch (error) {
+        return json({ ok: false, message: "Bozor yoki AI xizmatiga ulanishda vaqtinchalik xato." }, 502, origin);
+      }
+    }
+
     if (url.pathname === "/api/market" || url.pathname === "/api/ai-analyze") {
       return json({
         ok: false,
