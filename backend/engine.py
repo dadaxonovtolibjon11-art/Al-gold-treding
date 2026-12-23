@@ -141,13 +141,13 @@ def analyze_modules(df, tick, active, symbol):
         modules.append(module_result("Volatility AI", direction, 60 if direction != "WAIT" else 35,
             f"ATR ratio={ratio:.2f}; candle body={body:.3f}"))
 
-    if "risk_guard" in active:
-        max_spread = float(os.getenv("MAX_SPREAD_POINTS", "120"))
-        safe = spread_points is not None and spread_points <= max_spread and atr_now > 0
-        modules.append(module_result("Risk Guard AI", "WAIT", 100 if safe else 0,
-            f"Spread={spread_points if spread_points is not None else 'unknown'} points; limit={max_spread}. " +
-            ("Risk tekshiruvi o‘tdi (order ruxsati emas)." if safe else "Risk tekshiruvi o‘tmadi yoki tick yo‘q."),
-            available=safe))
+    # Risk Guard is a mandatory safety layer: it cannot be disabled with the optional modules.
+    max_spread = float(os.getenv("MAX_SPREAD_POINTS", "120"))
+    safe = spread_points is not None and spread_points <= max_spread and atr_now > 0
+    modules.append(module_result("Risk Guard AI", "WAIT", 100 if safe else 0,
+        f"Spread={spread_points if spread_points is not None else 'unknown'} points; limit={max_spread}. " +
+        ("Risk tekshiruvi o‘tdi (bu order ruxsati emas)." if safe else "Risk tekshiruvi o‘tmadi yoki tick yo‘q."),
+        available=safe))
 
     votes = [m for m in modules if m["available"] and m["module"] != "Risk Guard AI"
              and m["direction"] in ("BUY", "SELL")]
