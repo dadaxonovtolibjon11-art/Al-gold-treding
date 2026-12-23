@@ -57,11 +57,14 @@ def run_free_ai_modules(market_context):
     """Run seven role-separated opinions across available free-tier providers."""
     results = []
     context = json.dumps(market_context, ensure_ascii=False, default=str)
+    instrument = str(market_context.get("symbol") or "tanlangan MT5 instrumenti")
+    description = str(market_context.get("description") or "")
     for index, (name, task) in enumerate(ROLES):
         provider = "gemini" if index % 2 == 0 else "groq"
         prompt = (
             f"Role: {name}. Task: {task}\n"
-            "Analyze only this supplied XAUUSD market snapshot. Do not invent live prices, "
+            f"Analyze only the supplied MT5 instrument {instrument} ({description}). Do not assume it is gold or forex. "
+            "Do not invent live prices, "
             "news, indicators, or future events. This is analysis only, not a trade instruction. "
             "Return JSON: direction, confidence, reason.\n"
             f"Snapshot: {context}"
