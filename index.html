@@ -69,7 +69,7 @@ $("runAI").onclick=async()=>{
  if(!selectedSymbol){$("aiStatus").textContent="Avval MT5 instrumentlarini yuklang va tanlang.";return;}$("aiStatus").textContent=selectedSymbol+" · MT5 bridge ma’lumoti kutilmoqda…";$("aiResults").innerHTML="";
  try{const response=await fetch(base+"/api/mt5-ai-analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({symbol:selectedSymbol,timeframe:selectedInterval(),active_modules:moduleNames.filter((n,i)=>states[i])})});
  const data=await response.json();if(!response.ok||!data.ok){$("aiStatus").textContent=data.message||"GOLD AI tahlili bajarilmadi.";return;}
- $("aiStatus").textContent="XM MT5 · "+data.interval+" · narx: "+Number(data.latest_price).toLocaleString("en-US")+" · "+data.available_modules+"/"+data.requested_modules+" modul. Order ijrosi o'chiq.";
+ $("aiStatus").textContent="XM MT5 · "+data.timeframe+" · narx: "+Number(data.latest_price).toLocaleString("en-US")+" · "+data.available_modules+"/"+data.requested_modules+" modul. Order ijrosi o'chiq.";
  $("aiResults").innerHTML=data.results.map(x=>'<div class="stat" style="margin-top:7px"><b>'+escapeText(x.module)+' · '+escapeText(x.bias||"neutral").toUpperCase()+' · '+escapeText(x.confidence??0)+'%</b><small>'+escapeText(x.analysis||"")+'<br>Bekor bo‘lish sharti: '+escapeText(x.invalidation||"Ko‘rsatilmagan")+'<br>Risk: '+escapeText(x.risk_note||"")+'</small></div>').join("");
  }catch(e){$("aiStatus").textContent="Worker yoki XM MT5 bridgega ulanib bo‘lmadi.";}
 };
