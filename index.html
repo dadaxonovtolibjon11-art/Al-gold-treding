@@ -78,7 +78,7 @@ $("allOff").onclick=()=>{states=states.map(()=>false);saveModules()};
 function setMode(m){mode=m;$("demoMode").classList.toggle("active",m==="DEMO");$("realMode").classList.toggle("active",m==="REAL");$("modeLabel").textContent=m==="DEMO"?"DEMO hisob":"REAL hisob tanlandi";$("modeLabel").className=m==="DEMO"?"green":"lock";$("realAck").hidden=m!=="REAL";$("modeInfo").textContent=m==="DEMO"?"Demo rejim tanlandi. Brokerga ulanmagan — real orderlar yuborilmaydi.":"Real rejim tanlandi, lekin XM MT5 bridge/server ulanmagani uchun savdo ijrosi bloklangan.";$("orderState").textContent=m==="DEMO"?"Demo interfeys: order simulyatsiyasi backend ulanmaguncha mavjud emas.":"Real orderlar xavfsizlik va MT5 ulanishi tugamaguncha bloklangan.";}
 $("demoMode").onclick=()=>setMode("DEMO");$("realMode").onclick=()=>setMode("REAL");
 $("tfButtons").addEventListener("click",e=>{let b=e.target.closest("button[data-interval]");if(!b)return;document.querySelectorAll("#tfButtons button").forEach(x=>x.classList.toggle("active",x===b));setChartInstrument();});
-$("openBrokerPanel").addEventListener("click",()=>{const dlg=$("brokerModal");if(!dlg.open)dlg.showModal();});
+$("openBrokerPanel").addEventListener("click",()=>{const dlg=$("brokerModal");if(!dlg.open){if(typeof dlg.showModal==="function")dlg.showModal();else{dlg.setAttribute("open","");dlg.style.display="block";}}});
 $("closeBrokerPanel").addEventListener("click",()=>$("brokerModal").close());
 $("refreshSymbols").onclick=refreshSymbols;$("symbolSelect").addEventListener("change",e=>{selectedSymbol=e.target.value;updateSelectedSymbol();});
 $("buyBtn").onclick=$("sellBtn").onclick=()=>alert("Broker server ulanmagan. Order yuborilmadi.");
@@ -90,11 +90,29 @@ $("workerUrl").value=localStorage.getItem(workerKey)||"";
 $("saveWorker").onclick=()=>{const v=$("workerUrl").value.trim().replace(/\/$/,"");if(!/^https:\/\/[a-z0-9.-]+(?::[0-9]+)?$/i.test(v)){ $("mt5Status").textContent="HTTPS Worker manzilini to‘g‘ri kiriting";return;}localStorage.setItem(workerKey,v);$("mt5Status").textContent="Gateway manzili saqlandi · hali tekshirilmagan";};
 $("checkWorker").onclick=async()=>{const v=localStorage.getItem(workerKey);if(!v){$("mt5Status").textContent="Avval Cloudflare Worker manzilini kiriting";return;}$("mt5Status").textContent="Tekshirilmoqda…";try{const res=await fetch(v+"/health");const data=await res.json();$("mt5Status").textContent=data.bridge_connected===false?"Gateway online · MT5 bridge sozlanmagan":data.ok?"Gateway javob berdi":"Gateway xatosi";}catch(e){$("mt5Status").textContent="Gatewayga ulanib bo‘lmadi · deploy/CORS sozlamasini tekshiring";}};
 function getAccounts(){try{return JSON.parse(localStorage.getItem(accountStoreKey)||"[]")}catch{return []}}
-function renderAccounts(){const a=getAccounts();$("savedAccounts").innerHTML=a.length?a.map((x,i)=>'<div class="switchrow"><span><b>'+escapeText(x.broker)+'</b><br><small>'+escapeText(x.server)+' · '+escapeText(x.mode)+' · '+escapeText(x.login)+'</small></span><button data-del-account="'+i+'">O‘chirish</button></div>').join(""):'<div class="empty">Saqlangan hisob profili yo‘q</div>';$("savedAccounts").querySelectorAll("[data-del-account]").forEach(b=>b.onclick=()=>{const list=getAccounts();list.splice(+b.dataset.delAccount,1);localStorage.setItem(accountStoreKey,JSON.stringify(list));renderAccounts()})}
+const activeAccountKey="algold_active_mt5_profile_v1";
+function renderAccounts(){
+ const root=$("savedAccounts"),items=getAccounts(),activeId=localStorage.getItem(activeAccountKey);root.innerHTML="";
+ if(!items.length){root.innerHTML="<div class=empty>Saqlangan hisob profili yo‘q</div>";return;}
+ items.forEach((item,index)=>{const active=item.id===activeId,card=document.createElement("div"),row=document.createElement("div"),info=document.createElement("div"),name=document.createElement("b"),detail=document.createElement("small"),status=document.createElement("small"),actions=document.createElement("div");
+ card.className="stat";card.style.marginTop="8px";card.style.borderColor=active?"var(--gold)":"#20364b";row.className="row";name.textContent=item.broker+" · "+item.mode;detail.textContent=item.server+" · Login "+item.login;status.textContent=active?"● Faol hisob":"Saqlangan profil";status.className=active?"gold":"muted";info.append(name,document.createElement("br"),detail,document.createElement("br"),status);actions.style.display="flex";actions.style.gap="5px";
+ const choose=document.createElement("button");choose.textContent=active?"Faol":"Tanlash";choose.disabled=active;choose.onclick=()=>{localStorage.setItem(activeAccountKey,item.id);$("brokerName").value=item.broker;$("serverName").value=item.server;$("accountMode").value=item.mode;$("accountLogin").value=item.login;setMode(item.mode);renderAccounts();$("mt5Status").textContent="Faol profil tanlandi · MT5 bridge hali tekshirilmagan";};
+ const remove=document.createElement("button");remove.textContent="O‘chirish";remove.onclick=()=>{const list=getAccounts(),removed=list.splice(index,1)[0];localStorage.setItem(accountStoreKey,JSON.stringify(list));if(removed.id===localStorage.getItem(activeAccountKey)){localStorage.removeItem(activeAccountKey);if(list.length){localStorage.setItem(activeAccountKey,list[0].id);setMode(list[0].mode);}}renderAccounts();};
+ actions.append(choose,remove);row.append(info,actions);card.append(row);root.append(card);});
+}
 function escapeText(v){return String(v).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]))}
-$("saveAccount").onclick=()=>{const broker=$("brokerName").value.trim(),server=$("serverName").value.trim(),mode=$("accountMode").value,login=$("accountLogin").value.trim();if(!broker||!server||!login){$("mt5Status").textContent="Broker, server va loginni kiriting";return}const list=getAccounts();list.push({broker,server,mode,login,createdAt:new Date().toISOString()});localStorage.setItem(accountStoreKey,JSON.stringify(list));$("mt5Status").textContent="Profil saqlandi · MT5 hali ulanmagan";renderAccounts()};
+$("saveAccount").onclick=()=>{
+ const broker=$("brokerName").value.trim(),server=$("serverName").value.trim(),accountMode=$("accountMode").value,login=$("accountLogin").value.trim();
+ if(!broker||!server||!login){$("mt5Status").textContent="Broker, server va loginni kiriting";return;}
+ if(!/^[0-9]{3,20}$/.test(login)){$("mt5Status").textContent="MT5 login raqami faqat raqamlardan iborat bo‘lsin";return;}
+ const list=getAccounts(),duplicate=list.find(x=>x.login===login&&x.server.toLowerCase()===server.toLowerCase()&&x.broker.toLowerCase()===broker.toLowerCase());
+ if(duplicate){localStorage.setItem(activeAccountKey,duplicate.id);$("mt5Status").textContent="Bu hisob avval qo‘shilgan — mavjud profil faol qilindi";setMode(duplicate.mode);renderAccounts();return;}
+ const profile={id:(crypto.randomUUID?crypto.randomUUID():String(Date.now())+String(Math.random())),broker,server,mode:accountMode,login,createdAt:new Date().toISOString()};
+ list.push(profile);localStorage.setItem(accountStoreKey,JSON.stringify(list));localStorage.setItem(activeAccountKey,profile.id);setMode(accountMode);$("mt5Status").textContent="Hisob profili qo‘shildi va faol qilindi · MT5 serveriga hali ulanmagan";renderAccounts();
+};
 $("testAccount").onclick=()=>{$("mt5Status").textContent="Ulanmadi: MT5 bridge serveri hali sozlanmagan";$("connectionStatus").textContent="● MT5 bridge: sozlanmagan";$("orderState").textContent="MT5 bridge yo‘q — hech qanday order yuborilmadi.";};
 renderAccounts();
+const activeSaved=getAccounts().find(x=>x.id===localStorage.getItem(activeAccountKey));if(activeSaved){$("brokerName").value=activeSaved.broker;$("serverName").value=activeSaved.server;$("accountMode").value=activeSaved.mode;$("accountLogin").value=activeSaved.login;setMode(activeSaved.mode);}
 renderModules();
 $("orderSymbol").disabled=true;
 if("serviceWorker" in navigator && location.protocol==="https:"){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}
