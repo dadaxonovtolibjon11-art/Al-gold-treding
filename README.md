@@ -1,6 +1,6 @@
 # AL GOLD AI
 
-Telefon uchun XAUUSD tahlil paneli va Cloudflare Worker API.
+Telefon uchun XM MT5 hisoblarini boshqarish va barcha mavjud MT5 instrumentlarini tahlil qilish paneli. Binance/BTC savdosi ushbu loyihaning bir qismi emas.
 
 ## OpenRouter ulanishini sozlash
 
@@ -14,11 +14,14 @@ Telefon uchun XAUUSD tahlil paneli va Cloudflare Worker API.
 6. GitHub Pages ilovasini oching, Cloudflare Worker'ning haqiqiy HTTPS manzilini API manzili maydoniga kiriting va saqlang.
 7. “OpenRouter AI holatini tekshirish” tugmasini bosing. U `/api/ai-status` va `/api/ai-test` endpointlari orqali kalit mavjudligini va haqiqiy API javobini tekshiradi.
 
-## Hozirgi cheklovlar
+## XM MT5 ulanishi va cheklovlar
 
+- DEMO va REAL hisob profillari alohida saqlanishi mumkin; profil qo‘shish brokerga haqiqiy ulanish degani emas.
+- Instrumentlar ro‘yxati XM MT5 terminalidan bridge orqali olinishi mo‘ljallangan; Binance BTC endpointi yoki BTC savdosi ishlatilmaydi.
+- XM MT5 Android ilovasida Expert Advisor (EA) ishga tushmaydi. EA bridge uchun desktop MT5 yoki Windows VPS kerak.
+- XM chakana mijozlari uchun ochiq REST/FIX savdo API mavjudligi tasdiqlanmagan; ushbu loyiha hozir MT5 EA bridge yo‘lidan foydalanadi.
 - `/health` Worker ishlayotganini va AI secret mavjudligini bildiradi.
-- `/api/binance/klines?symbol=BTCUSDT&interval=15m&limit=200` bepul Binance public API orqali BTCUSDT shamlarini qaytaradi; faqat bozor ma’lumotini o‘qiydi, order yubormaydi.
-- `/api/market` ataylab 503 qaytaradi: MT5 market bridge ulanmagan.
-- `/api/ai-analyze` ham bridge ulanmaguncha bloklangan. Sun’iy narxlar bilan tahlil yoki order bajarilmaydi.
-- Bu Worker hech qanday broker orderini yubormaydi.
+- `/api/market` MT5 market bridge ulanmaguncha ma’lumot bermaydi.
+- `/api/mt5-ai-analyze` MT5 bridge’dan olingan haqiqiy snapshot talab qiladi; uydirma narxlar bilan tahlil qilinmaydi.
+- Hozirgi Worker broker orderlarini yubormaydi. DEMO va REAL tugmalari hozircha profil/rejim tanlovidir; real savdo ijrosi yoqilmagan.
 - Hech qachon API kalitini GitHub kodiga, brauzerga yoki chatga joylamang. Faqat Cloudflare Secret sifatida saqlang.
