@@ -197,7 +197,7 @@ def market():
     try:
         bars = int(request.args.get("bars", os.getenv("MT5_BARS", "300")))
     except (TypeError, ValueError):
-        return jsonify({"error": "bars must be an integer between 100 and 1500"}), 400
+        return jsonify({"error": "bars must be an integer between 200 and 1500"}), 400
     df, error = get_market(symbol, timeframe, bars)
     if error:
         return jsonify({"error": error}), 503
