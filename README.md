@@ -29,3 +29,8 @@ Cloudflare Worker endi NVIDIA NIM yoki OpenRouter bilan ishlaydi. NVIDIA ishlati
 - `/api/mt5-ai-analyze` MT5 bridge’dan olingan haqiqiy snapshot talab qiladi; uydirma narxlar bilan tahlil qilinmaydi.
 - Hozirgi Worker broker orderlarini yubormaydi. DEMO va REAL tugmalari hozircha profil/rejim tanlovidir; real savdo ijrosi yoqilmagan.
 - Hech qachon API kalitini GitHub kodiga, brauzerga yoki chatga joylamang. Faqat Cloudflare Secret sifatida saqlang.
+
+
+## DEMO execution safety
+
+The separate `mt5/AL_GOLD_DEMO_Executor.mq5` source is a fail-closed DEMO-only executor prototype. It defaults to trading disabled and emergency STOP enabled, blocks non-DEMO accounts, requires an exact login/server allowlist, sizes from `OrderCalcProfit` with a 2% hard cap, and requires broker-side SL/TP. It is not considered production-ready until MetaEditor compilation and repeated XM DEMO forward tests pass. Real-account execution remains disabled.
