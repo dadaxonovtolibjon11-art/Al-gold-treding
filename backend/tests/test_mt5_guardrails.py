@@ -26,6 +26,11 @@ class MT5GuardrailSourceTests(unittest.TestCase):
         self.assertIn("trade.Sell", EXECUTOR)
         self.assertIn("sl,tp", EXECUTOR)
 
+    def test_executor_reserves_cost_buffer_and_uses_requested_quote(self):
+        self.assertIn("*0.90", EXECUTOR)
+        self.assertIn("trade.Buy(volume,_Symbol,entry,sl,tp", EXECUTOR)
+        self.assertIn("trade.Sell(volume,_Symbol,entry,sl,tp", EXECUTOR)
+
     def test_read_only_bridge_has_no_order_execution(self):
         self.assertNotIn("trade.Buy", BRIDGE)
         self.assertNotIn("trade.Sell", BRIDGE)
