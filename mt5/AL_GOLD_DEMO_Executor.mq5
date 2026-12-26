@@ -11,8 +11,9 @@ CTrade trade;
 
 input bool            InpTradingEnabled=false;      // Must be explicitly enabled
 input bool            InpEmergencyStop=true;        // STOP is ON by default
+input bool            InpManualNewsClearConfirmed=false; // No live calendar: require explicit manual clearance
 input double          InpRiskPercent=2.0;           // Hard-capped at 2%
-input double          InpDailyLossLimitPercent=4.0; // Equity drawdown from UTC/server-day start
+input double          InpDailyLossLimitPercent=4.0; // Equity drawdown from broker server-day start
 input int             InpMaxSpreadPoints=120;
 input int             InpDeviationPoints=20;
 input long            InpExpectedLogin=0;            // Required: exact DEMO login
@@ -164,7 +165,7 @@ void EvaluateClosedBar()
       InpDailyLossLimitPercent<=0 || InpDailyLossLimitPercent>10.0 ||
       InpStopAtrMultiple<=0 || InpRewardRisk<1.0 ||
       InpMaxSpreadPoints<=0) return;
-   if(!AccountSafetyCheck() || !DailyLossGuard() || HasOurPosition()) return;
+   if(!AccountSafetyCheck() || !DailyLossGuard() || HasOurPosition()) return;\n   if(!InpManualNewsClearConfirmed)\n   {\n      Print("AL GOLD BLOCK: no verified live news calendar; manual news-clear confirmation is required.");\n      return;\n   }
 
    long tradeMode=SymbolInfoInteger(_Symbol,SYMBOL_TRADE_MODE);
    if(tradeMode!=SYMBOL_TRADE_MODE_FULL) return;
