@@ -14,6 +14,8 @@ class WorkerNewsCalendarIntegrityTests(unittest.TestCase):
 
     def test_calendar_unavailable_fails_closed(self):
         self.assertIn('if(!calendar?.available)', WORKER)
+        self.assertIn('calendar request xavfsizlik uchun rad etildi.', WORKER)
+        self.assertIn('Calendar rate limit oshib ketdi.', WORKER)
         self.assertIn('newsRiskState.blocked', WORKER)
         self.assertIn('risk.risk_ok=false', WORKER)
 
