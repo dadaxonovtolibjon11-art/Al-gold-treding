@@ -133,7 +133,8 @@ export default {async fetch(request,env){
   const symbol=typeof body.symbol==="string"?body.symbol.trim():"";
   if(!/^[A-Za-z0-9._#-]{1,32}$/.test(symbol))return json({ok:false,message:"MT5 symbol noto'g'ri yoki tanlanmagan."},400,origin);
   const tf=timeframe(body.timeframe||"15m");if(!tf)return json({ok:false,message:"timeframe noto‘g‘ri. Mavjud qiymatlar: 1m, 5m, 15m, 30m, 1h, 4h, 1d."},400,origin);
-  const requested=Array.isArray(body.active_modules)?body.active_modules.filter(x=>MODULES.includes(x)).slice(0,7):MODULES;\n  const active=[...new Set([...requested,"Risk Guard AI"])];
+  const requested=Array.isArray(body.active_modules)?body.active_modules.filter(x=>MODULES.includes(x)).slice(0,7):MODULES;
+  const active=[...new Set([...requested,"Risk Guard AI"])];
   if(!active.length)return json({ok:false,message:"Kamida bitta AI modulni yoqing."},400,origin);
   const id=crypto.randomUUID();
   await env.MT5_DATA.put("mt5:pending:"+id,JSON.stringify({id,symbol,timeframe:tf}),{expirationTtl:45});
