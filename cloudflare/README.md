@@ -8,10 +8,9 @@ Cloudflare Dashboard → Workers & Pages → `gold-ai-trading-api` → Settings.
 
 **1. KV binding**
 
-- Storage & databases → KV → yangi namespace yarating (masalan, `AL_GOLD_MT5_DATA`).
-- Worker → Settings → Bindings → Add → KV namespace.
-- Variable name: `MT5_DATA`.
-- Namespace sifatida yaratgan KV'ni tanlang va saqlang.
+- `Deploy AL GOLD AI Worker` GitHub Actions workflow endi `AL_GOLD_MT5_DATA` namespace'ini topadi yoki yaratadi va deploy konfiguratsiyasiga `MT5_DATA` binding sifatida ulaydi.
+- Cloudflare API tokenida Workers Scripts Edit hamda Workers KV Storage Read/Edit ruxsatlari bo‘lishi kerak.
+- Qo‘lda sozlasangiz: Storage & databases → KV namespace yarating, so‘ng Worker → Settings → Bindings → KV namespace, variable `MT5_DATA`.
 
 **2. Secrets**
 
@@ -42,7 +41,7 @@ Kalitlar va tokenlarni GitHub kodi, HTML, telefon brauzeri yoki chatga yozmang.
 ## Deploy va tekshirish
 
 - GitHub Actions → `Deploy AL GOLD AI Worker` workflow → Run workflow. Deploy qilishda `feature/market-analysis-core` branchini tanlang.
-- Workflow uchun GitHub Actions Secret `CLOUDFLARE_API_TOKEN` kerak.
+- Workflow uchun GitHub Actions Secret `CLOUDFLARE_API_TOKEN` kerak. Deploy workflow `MT5_DATA` KV namespace'ini avtomatik tayyorlaydi.
 - Yoki Cloudflare Dashboard orqali ayni branchdagi `worker.js` kodini qo‘lda deploy qiling.
 - Worker URL: `https://gold-ai-trading-api.<your-subdomain>.workers.dev`.
 - `/health` endpointida `kv_configured: true`, `bridge_token_configured: true`, `ai_configured: true`, `calendar_configured: true` bo‘lishi kerak. Bu hali MT5 EA ulanganini anglatmaydi.
