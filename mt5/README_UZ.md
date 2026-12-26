@@ -67,6 +67,6 @@ EA MT5 terminali brokerdan ko'ra oladigan instrument nomlarini `SymbolsTotal(fal
 4. Dastlab `InpTradingEnabled=false` va `InpEmergencyStop=true` holatida ulab, Journal loglarini tekshiring.
 5. Faqat alohida nazoratli DEMO sinovida `InpTradingEnabled=true` va `InpEmergencyStop=false` qiling.
 
-EA 2% dan yuqori riskni qabul qilmaydi; lotni broker `OrderCalcProfit` hisobidan chiqaradi, broker minimal loti riskdan oshsa orderni bloklaydi. Har bir orderda broker-side SL va 2R TP bo‘lishi shart. Bitta symbol/magic pozitsiya, spread cheklovi, 4% kunlik equity drawdown to‘sig‘i, free-margin buferi va yopilgan sham signali ishlatiladi. STOP inputi yoqilganida yangi orderlar bloklanadi.
+EA 2% dan yuqori riskni qabul qilmaydi; lotni broker `OrderCalcProfit` hisobidan chiqaradi, broker minimal loti riskdan oshsa orderni bloklaydi. Har bir orderda broker-side SL va 2R TP bo‘lishi shart. Bitta symbol/magic pozitsiya, spread cheklovi, 4% kunlik equity drawdown to‘sig‘i, free-margin buferi va yopilgan sham signali ishlatiladi. STOP inputi yoqilganida yangi orderlar bloklanadi. Jonli kalendar ulanmagani sababli `InpManualNewsClearConfirmed` ham sukut bo‘yicha `false`; yangiliklar xavfsizligi qo‘lda tasdiqlanmaguncha order ochilmaydi.
 
 Bu MetaEditor’da kompilyatsiya va broker DEMO hisobida amaliy tekshiruvdan o‘tmagan manba kodidir. Real hisob ijrosi mavjud emas va yoqilmaydi. Yangiliklar kalendari integratsiyasi tayyor bo‘lmaguncha EA avtomatik news blackoutni bajarmaydi; real hisobga ko‘chirish mumkin emas.
