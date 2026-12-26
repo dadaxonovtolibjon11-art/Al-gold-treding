@@ -28,8 +28,8 @@ class MarketAnalysisTests(unittest.TestCase):
 
     def test_fvg_detects_bullish_gap(self):
         bars = sample_bars(40)
-        bars.loc[10, ["high", "low"]] = [100.0, 99.0]
-        bars.loc[12, ["high", "low"]] = [102.0, 101.0]
+        bars.loc[10, ["open", "close", "high", "low"]] = [99.5, 99.5, 100.0, 99.0]
+        bars.loc[12, ["open", "close", "high", "low"]] = [101.5, 101.5, 102.0, 101.0]
         gaps = find_fvg(bars)
         self.assertTrue(any(g["type"] == "bullish" and g["lower"] == 100.0
                             and g["upper"] == 101.0 for g in gaps))
