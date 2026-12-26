@@ -12,6 +12,7 @@ from dotenv import load_dotenv
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 from ai_providers import run_free_ai_modules
+from market_analysis import analyze_price_action
 
 load_dotenv()
 app = Flask(__name__)
@@ -244,8 +245,10 @@ def analyze():
         return jsonify({"error": error}), 503
     tick = mt5.symbol_info_tick(symbol)
     modules, consensus = analyze_modules(df, tick, active, symbol)
+    price_action = analyze_price_action(df)
     return jsonify({"symbol": symbol, "timeframe": timeframe, "source": "MT5 terminal feed",
         "last_bar_utc": df.iloc[-1]["time"].isoformat(), "modules": modules, "consensus": consensus,
+        "price_action_structures": price_action,
         "execution_enabled": False,
         "notice": "Tahlil order emas. Avtomatik va real order ijrosi ataylab o‘chirilgan."})
 
