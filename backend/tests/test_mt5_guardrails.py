@@ -39,6 +39,11 @@ class MT5GuardrailSourceTests(unittest.TestCase):
         self.assertIn('bullish>=4', WORKER)
         self.assertIn('bearish>=4', WORKER)
 
+    def test_worker_rate_limits_ai_and_disables_caching(self):
+        self.assertIn("async function rateLimit", WORKER)
+        self.assertIn('rateLimit(request,env,"analysis",6)', WORKER)
+        self.assertIn('"Cache-Control":"no-store"', WORKER)
+
     def test_read_only_bridge_has_no_order_execution(self):
         self.assertNotIn("trade.Buy", BRIDGE)
         self.assertNotIn("trade.Sell", BRIDGE)
