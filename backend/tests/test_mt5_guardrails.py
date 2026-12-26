@@ -5,6 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 EXECUTOR = (ROOT / "mt5" / "AL_GOLD_DEMO_Executor.mq5").read_text(encoding="utf-8")
 BRIDGE = (ROOT / "mt5" / "AL_GOLD_AI_Bridge.mq5").read_text(encoding="utf-8")
+WORKER = (ROOT / "worker.js").read_text(encoding="utf-8")
 
 
 class MT5GuardrailSourceTests(unittest.TestCase):
@@ -30,6 +31,13 @@ class MT5GuardrailSourceTests(unittest.TestCase):
         self.assertIn("*0.90", EXECUTOR)
         self.assertIn("trade.Buy(volume,_Symbol,entry,sl,tp", EXECUTOR)
         self.assertIn("trade.Sell(volume,_Symbol,entry,sl,tp", EXECUTOR)
+
+    def test_worker_requires_closed_history_and_blocks_unsafe_consensus(self):
+        self.assertIn("market.bars.length<200", WORKER)
+        self.assertIn('risk.risk_ok!==true', WORKER)
+        self.assertIn('news.news_available!==true', WORKER)
+        self.assertIn('bullish>=4', WORKER)
+        self.assertIn('bearish>=4', WORKER)
 
     def test_read_only_bridge_has_no_order_execution(self):
         self.assertNotIn("trade.Buy", BRIDGE)
