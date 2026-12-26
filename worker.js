@@ -27,6 +27,32 @@ async function readBody(req,maxBytes=1000000){
 }
 function timeframe(s){return TIMEFRAMES.includes(s)?s:null;}
 function sleep(ms){return new Promise(resolve=>setTimeout(resolve,ms));}
+function utcDate(d){return d.toISOString().slice(0,10);}
+async function economicCalendar(env){
+ const key=env.TRADING_ECONOMICS_API_KEY;
+ if(!key)return {available:false,provider:"Trading Economics",events:[],message:"TRADING_ECONOMICS_API_KEY sozlanmagan."};
+ const now=Date.now(),from=utcDate(new Date(now-86400000)),to=utcDate(new Date(now+2*86400000));
+ const cacheKey="news:te:"+from+":"+to;
+ if(env.MT5_DATA){try{const cached=await env.MT5_DATA.get(cacheKey);if(cached){const value=JSON.parse(cached);if(value&&value.available&&Array.isArray(value.events))return {...value,cached:true};}}catch{}}
+ const url="https://api.tradingeconomics.com/calendar/country/All/"+from+"/"+to+"?c="+encodeURIComponent(key)+"&f=json";
+ try{
+  const response=await fetch(url,{signal:AbortSignal.timeout(10000),headers:{"Accept":"application/json"}});
+  if(!response.ok)return {available:false,provider:"Trading Economics",events:[],message:"Economic calendar HTTP "+response.status};
+  const raw=await response.json();
+  if(!Array.isArray(raw))return {available:false,provider:"Trading Economics",events:[],message:"Calendar javobi noto‘g‘ri formatda."};
+  const events=raw.filter(e=>Number(e.Importance)>=2&&(/united states/i.test(String(e.Country||""))||String(e.Currency||"").toUpperCase()==="USD"))
+   .map(e=>({time:String(e.Date||""),timestamp:Date.parse(String(e.Date||"")),country:String(e.Country||""),event:String(e.Event||e.Category||""),importance:Number(e.Importance),currency:String(e.Currency||"USD"),forecast:String(e.Forecast||""),previous:String(e.Previous||""),actual:String(e.Actual||""),source:"Trading Economics"}))
+   .filter(e=>Number.isFinite(e.timestamp)&&e.event).sort((a,b)=>a.timestamp-b.timestamp).slice(0,100);
+  const value={available:true,provider:"Trading Economics",updated_at:new Date().toISOString(),window_utc:{from,to},events};
+  if(env.MT5_DATA)await env.MT5_DATA.put(cacheKey,JSON.stringify(value),{expirationTtl:60});
+  return value;
+ }catch(error){return {available:false,provider:"Trading Economics",events:[],message:String(error.message||error).slice(0,180)};}
+}
+function newsRisk(calendar,now=Date.now()){
+ if(!calendar?.available)return {blocked:true,reason:"Iqtisodiy kalendar tasdiqlanmadi."};
+ const critical=(calendar.events||[]).filter(e=>e.importance>=3&&Math.abs(e.timestamp-now)<=15*60*1000);
+ return critical.length?{blocked:true,reason:"USD yuqori ahamiyatli yangilik atrofidagi 15 daqiqalik xavfsizlik oynasi.",events:critical.map(e=>({event:e.event,time:e.time}))}:{blocked:false,reason:"Hozir 15 daqiqalik yuqori ahamiyatli USD yangilik blokirovkasi yo‘q."};
+}
 function aiConfig(env){
  const useNvidia=env.AI_PROVIDER==="nvidia"||(!env.OPENROUTER_API_KEY&&Boolean(env.NVIDIA_API_KEY));
  if(useNvidia)return {provider:"NVIDIA NIM",key:env.NVIDIA_API_KEY,endpoint:"https://integrate.api.nvidia.com/v1/chat/completions",model:env.NVIDIA_MODEL||"meta/llama-3.3-70b-instruct"};
@@ -98,6 +124,11 @@ export default {async fetch(request,env){
  if(request.method==="OPTIONS"){if(!ALLOWED_ORIGINS.has(origin))return new Response(null,{status:403});return new Response(null,{status:204,headers:cors(origin)});}
  if(origin&&!ALLOWED_ORIGINS.has(origin))return json({ok:false,message:"Origin ruxsat etilmagan."},403,origin);
  if(url.pathname==="/health"&&request.method==="GET"){const ai=aiConfig(env);return json({ok:true,service:"AL GOLD AI · XM MT5 EA Bridge",broker:"XM MT5",bridge_mode:"EA push + on-demand candle requests",kv_configured:Boolean(env.MT5_DATA),bridge_token_configured:Boolean(env.MT5_BRIDGE_TOKEN),ai_provider:ai.provider,ai_configured:Boolean(ai.key),ai_model:ai.model,trading_enabled:false,note:"MT5 EA must be running in desktop MT5. This service analyzes data only; order execution is disabled."},200,origin);}
+ if(url.pathname==="/api/economic-calendar"&&request.method==="GET"){
+  if(!await rateLimit(request,env,"calendar",20))return json({ok:false,message:"Calendar rate limit yoki MT5_DATA KV sozlamasi mavjud emas."},429,origin);
+  const calendar=await economicCalendar(env);
+  return json({ok:calendar.available,...calendar,news_risk:newsRisk(calendar)},calendar.available?200:503,origin);
+ }
  if(url.pathname==="/api/ai-status"&&request.method==="GET"){const ai=aiConfig(env);return json({configured:Boolean(ai.key),provider:ai.provider,model:ai.model,modules:MODULES.length,test_endpoint:"/api/ai-test"},200,origin);}
  if(url.pathname==="/api/ai-test"&&request.method==="POST"){
   if(!await rateLimit(request,env,"ai-test",6))return json({ok:false,message:"AI test rate limit yoki MT5_DATA KV sozlamasi mavjud emas."},429,origin);
@@ -158,9 +189,10 @@ export default {async fetch(request,env){
   const bars=market.bars.slice(-200).map(b=>({time:Number(b.time),open:Number(b.open),high:Number(b.high),low:Number(b.low),close:Number(b.close),volume:Number(b.volume||0)}));
   if(bars.some((b,i)=>![b.time,b.open,b.high,b.low,b.close].every(Number.isFinite)||b.time<=0||b.open<=0||b.high<=0||b.low<=0||b.close<=0||b.high<Math.max(b.open,b.close,b.low)||b.low>Math.min(b.open,b.close,b.high)||(i>0&&b.time<=bars[i-1].time)))return json({ok:false,message:"MT5 shamlarida narx, vaqt, tartib yoki OHLC qiymati noto‘g‘ri."},502,origin);
   const last=bars[bars.length-1],prev=bars[bars.length-2],technical=technicalContext(bars);
-  const snapshot={symbol,description:market.description||"",broker:"XM MT5",timeframe:tf,source:"XM MT5 desktop terminal via EA",latest_price:last.close,latest_candle_change_percent:prev.close?Number(((last.close-prev.close)/prev.close*100).toFixed(4)):0,market_context:technical,bars,requested_modules:active};
+  const calendar=await economicCalendar(env),newsRiskState=newsRisk(calendar);
+  const snapshot={symbol,description:market.description||"",broker:"XM MT5",timeframe:tf,source:"XM MT5 desktop terminal via EA",latest_price:last.close,latest_candle_change_percent:prev.close?Number(((last.close-prev.close)/prev.close*100).toFixed(4)):0,market_context:technical,economic_calendar:calendar,news_risk:newsRiskState,bars,requested_modules:active};
   try{
-   const ai=await askAI(env,[{role:"system",content:"You are a cautious market analyst for the exact MT5 instrument and timeframe supplied. It may be any instrument in the terminal; never assume gold from its symbol alone. Use supplied indicators and price-action structures as facts. Never invent prices, indicators, fundamentals or news. No live economic calendar/news feed is connected; News AI must explicitly report unavailable and must not guess. Return valid JSON only: {results:[{module,bias,confidence,analysis,invalidation,risk_note,risk_ok,news_available}]}. bias is bullish/bearish/neutral; confidence is 0-100. Each module must independently analyze its role. For Risk Guard AI, risk_ok must be true only when all supplied safety facts are known and no material red flag exists; if spread/session/news risk is unknown, set false. For other modules risk_ok may be null. Weak evidence means neutral and low confidence. This is analysis only; never claim to place orders."},{role:"user",content:"Analyze each requested module independently. Return valid JSON only. "+JSON.stringify(snapshot)}],{max_tokens:1800});
+   const ai=await askAI(env,[{role:"system",content:"You are a cautious market analyst for the exact MT5 instrument and timeframe supplied. It may be any instrument in the terminal; never assume gold from its symbol alone. Use supplied indicators and price-action structures as facts. Never invent prices, indicators, fundamentals or news. Use the supplied economic_calendar only when available=true. If unavailable, News AI must explicitly report unavailable and must not guess. Treat news_risk.blocked=true as a hard veto: Risk Guard risk_ok must be false. High-importance USD events within the supplied safety window block confirmation. Return valid JSON only: {results:[{module,bias,confidence,analysis,invalidation,risk_note,risk_ok,news_available}]}. bias is bullish/bearish/neutral; confidence is 0-100. Each module must independently analyze its role. For Risk Guard AI, risk_ok must be true only when all supplied safety facts are known and no material red flag exists; if spread/session/news risk is unknown, set false. For other modules risk_ok may be null. Weak evidence means neutral and low confidence. This is analysis only; never claim to place orders."},{role:"user",content:"Analyze each requested module independently. Return valid JSON only. "+JSON.stringify(snapshot)}],{max_tokens:1800});
    let parsed;try{const raw=ai.answer.replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,"");parsed=JSON.parse(raw);}catch{return json({ok:false,message:"AI javobi JSON emas."},502,origin);}
    const resultByModule=new Map();
    if(Array.isArray(parsed.results)){
@@ -173,6 +205,7 @@ export default {async fetch(request,env){
    const results=[...resultByModule.values()];
    const risk=results.find(x=>x.module==="Risk Guard AI");
    const news=results.find(x=>x.module==="News AI");
+   if(risk&&newsRiskState.blocked){risk.risk_ok=false;risk.risk_note=newsRiskState.reason;}
    const directionalModules=["Trend AI","Scalping AI","Technical AI","Price Action AI","Volatility AI"];
    const directional=results.filter(x=>directionalModules.includes(x.module));
    const allDirectionalPresent=directionalModules.every(name=>directional.some(x=>x.module===name));
@@ -181,12 +214,13 @@ export default {async fetch(request,env){
    const bearish=qualified.filter(x=>x.bias==="bearish").length;
    let consensus={direction:"WAIT",confirmed:false,reason:"Yetarli mustaqil tasdiq yoki xavfsizlik ruxsati yo‘q."};
    if(!risk||risk.risk_ok!==true)consensus.reason="Risk Guard xavfsizlikni tasdiqlamadi; savdo signali bloklandi.";
-   else if(!news||news.available===false||news.news_available!==true)consensus.reason="Jonli iqtisodiy kalendar tasdiqlanmagan; yangilik xavfi noma’lum.";
+   else if(newsRiskState.blocked)consensus.reason=newsRiskState.reason;
+   else if(!calendar.available||!news||news.available===false||news.news_available!==true)consensus.reason="Jonli iqtisodiy kalendar tasdiqlanmagan; yangilik xavfi noma’lum.";
    else if(!allDirectionalPresent)consensus.reason="5 ta mustaqil yo‘nalish modulining barchasi javob bermadi.";
    else if(bullish>=4)consensus={direction:"BUY_BIAS",confirmed:true,reason:"5 ta noyob yo‘nalish modulidan kamida 4 tasi bullish va Risk Guard tasdiqladi."};
    else if(bearish>=4)consensus={direction:"SELL_BIAS",confirmed:true,reason:"5 ta noyob yo‘nalish modulidan kamida 4 tasi bearish va Risk Guard tasdiqladi."};
    else consensus.reason="5 yo‘nalish modulidan 4 tasi bir tomonga kelishmadi.";
-   return json({ok:results.length>0,symbol,description:snapshot.description,broker:"XM MT5",timeframe:tf,source:snapshot.source,latest_price:last.close,market_context:technical,ai_provider:ai.provider,ai_model:ai.model,available_modules:results.length,requested_modules:active.length,results,consensus,trading_enabled:false,note:"Tahlil yakunlandi. Brokerga order yuborilmaydi."},200,origin);
+   return json({ok:results.length>0,symbol,description:snapshot.description,broker:"XM MT5",timeframe:tf,source:snapshot.source,latest_price:last.close,market_context:technical,ai_provider:ai.provider,ai_model:ai.model,available_modules:results.length,requested_modules:active.length,results,consensus,economic_calendar:{available:calendar.available,provider:calendar.provider,updated_at:calendar.updated_at,event_count:calendar.events?.length||0},news_risk:newsRiskState,trading_enabled:false,note:"Tahlil yakunlandi. Brokerga order yuborilmaydi."},200,origin);
   }catch(error){return json({ok:false,message:String(error.message||error).slice(0,240)},502,origin);}
  }
  if(url.pathname==="/api/gold-ai-analyze"||url.pathname==="/api/market"||url.pathname==="/api/ai-analyze")return json({ok:false,message:"Universal XM MT5 uchun /api/mt5-symbols va /api/mt5-ai-analyze endpointlaridan foydalaning.",trading_enabled:false},410,origin);
