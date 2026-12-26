@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from decimal import Decimal
 
 
 def calculate_volume(*, equity: float, risk_percent: float, loss_per_lot: float,
@@ -20,12 +21,13 @@ def calculate_volume(*, equity: float, risk_percent: float, loss_per_lot: float,
         raise ValueError("Invalid broker loss or volume constraints")
 
     risk_budget = equity * risk_percent / 100.0
-    raw_volume = risk_budget / loss_per_lot
+    # Align the broker maximum down to a valid step; never clamp to an invalid lot.
+    max_aligned = math.floor((volume_max + 1e-12) / volume_step) * volume_step
+    raw_volume = min(risk_budget / loss_per_lot, max_aligned)
     steps = math.floor((raw_volume + 1e-12) / volume_step)
-    volume = steps * volume_step
-    # Avoid binary-float noise in broker volume precision.
-    precision = max(0, min(8, len(str(volume_step).split(".")[-1])))
-    volume = round(volume, precision)
+    # Decimal handles broker steps such as 0.00001 without float-format errors.
+    precision = max(0, min(10, -Decimal(str(volume_step)).normalize().as_tuple().exponent))
+    volume = round(steps * volume_step, precision)
     if volume < volume_min:
         return {
             "approved": False, "volume": 0.0, "risk_budget": round(risk_budget, 8),
