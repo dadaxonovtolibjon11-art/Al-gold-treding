@@ -17,13 +17,25 @@ Cloudflare Dashboard → Workers & Pages → `gold-ai-trading-api` → Settings.
 
 Settings → Variables and Secrets bo‘limida quyidagilarni Secret sifatida qo‘shing:
 
-- `NVIDIA_API_KEY` — NVIDIA NIM kaliti (agar NVIDIA tanlansa).\n- `NVIDIA_API_KEY` — NVIDIA NIM kaliti.
+- `NVIDIA_API_KEY` — NVIDIA NIM kaliti (agar NVIDIA tanlansa).
 - `OPENROUTER_API_KEY` — OpenRouter kaliti (muqobil provayder).
 - `MT5_BRIDGE_TOKEN` — o‘zingiz yaratgan uzun tasodifiy token; aynan shu token MT5 EA inputiga ham kiritiladi.
 
 Ixtiyoriy text variable:
 
-- `AI_PROVIDER` — `nvidia` yoki `openrouter`; NVIDIA kaliti mavjud bo‘lib OpenRouter kaliti bo‘lmasa, NVIDIA avtomatik tanlanadi.\n- `NVIDIA_MODEL` — standart: `meta/llama-3.3-70b-instruct`.\n- `OPENROUTER_MODEL` — OpenRouter standart modeli: `openai/gpt-4o-mini`.\n\nNVIDIA `qwen/qwen2.5-coder-32b-instruct` modeli kod yozish vazifalari uchun; bozor tahlilida asosiy model sifatida Llama 3.3 70B tanlangan.
+- `AI_PROVIDER` — `nvidia` yoki `openrouter`; NVIDIA kaliti mavjud bo‘lib OpenRouter kaliti bo‘lmasa, NVIDIA avtomatik tanlanadi.
+- `NVIDIA_MODEL` — standart: `meta/llama-3.3-70b-instruct`.
+- `OPENROUTER_MODEL` — OpenRouter standart modeli: `openai/gpt-4o-mini`.
+
+NVIDIA `qwen/qwen2.5-coder-32b-instruct` modeli kod yozish vazifalari uchun; bozor tahlilida asosiy model sifatida Llama 3.3 70B tanlangan.
+
+
+**3. Iqtisodiy kalendar (News AI)**
+
+- `TRADING_ECONOMICS_API_KEY` — Trading Economics API kalitini Secret sifatida kiriting. Worker rasmiy API kalendar endpointidan USD va AQShning muhim iqtisodiy voqealarini oladi.
+- Kalit bo‘lmasa, API xato qaytarsa yoki ma’lumot yaroqsiz bo‘lsa, News AI ishlamaydi va Risk Guard tasdiqni bloklaydi.
+- Yuqori ahamiyatli USD voqeasi atrofidagi ±15 daqiqada konsensus majburiy ravishda bloklanadi.
+- API alohida obuna/kalit talab qilishi mumkin. Kalitni kodga yoki GitHub’ga joylamang.
 
 Kalitlar va tokenlarni GitHub kodi, HTML, telefon brauzeri yoki chatga yozmang.
 
@@ -51,6 +63,7 @@ Kalitlar va tokenlarni GitHub kodi, HTML, telefon brauzeri yoki chatga yozmang.
 - `GET /health` — Worker, KV binding va secret konfiguratsiyasi.
 - `GET /api/mt5-symbols` — EA yuborgan instrumentlar ro‘yxati.
 - `POST /api/mt5-ai-analyze` — MT5'dan kelgan yopilgan shamlar asosida AI tahlili; deterministik EMA/RSI/ATR, FVG va Order Block konteksti qaytariladi.
+- `GET /api/economic-calendar` — Trading Economics'dan USD/AQSh iqtisodiy voqealari; KV cache va yangilik xavfi holati.
 - `POST /api/ai-test` va `GET /api/ai-status` — OpenRouter ulanishini tekshirish.
 
 **Xavfsizlik chegarasi:** hozirgi Worker brokerga order yubormaydi. DEMO/REAL tanlovi faqat interfeys profili; real savdo ijrosi yoqilmagan. AI tahlili foyda kafolati yoki savdo buyrug‘i emas.
