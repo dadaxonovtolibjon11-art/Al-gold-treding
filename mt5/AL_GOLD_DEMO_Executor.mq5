@@ -165,7 +165,12 @@ void EvaluateClosedBar()
       InpDailyLossLimitPercent<=0 || InpDailyLossLimitPercent>10.0 ||
       InpStopAtrMultiple<=0 || InpRewardRisk<1.0 ||
       InpMaxSpreadPoints<=0) return;
-   if(!AccountSafetyCheck() || !DailyLossGuard() || HasOurPosition()) return;\n   if(!InpManualNewsClearConfirmed)\n   {\n      Print("AL GOLD BLOCK: no verified live news calendar; manual news-clear confirmation is required.");\n      return;\n   }
+   if(!AccountSafetyCheck() || !DailyLossGuard() || HasOurPosition()) return;
+   if(!InpManualNewsClearConfirmed)
+   {
+      Print("AL GOLD BLOCK: no verified live news calendar; manual news-clear confirmation is required.");
+      return;
+   }
 
    long tradeMode=SymbolInfoInteger(_Symbol,SYMBOL_TRADE_MODE);
    if(tradeMode!=SYMBOL_TRADE_MODE_FULL) return;
