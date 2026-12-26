@@ -1,4 +1,5 @@
 name: AL GOLD backend tests
+# Dashboard JavaScript, market-analysis tests and Worker bundle are validated on changes.
 
 on:
   push:
