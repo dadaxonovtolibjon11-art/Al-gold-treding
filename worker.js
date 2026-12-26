@@ -54,9 +54,10 @@ function newsRisk(calendar,now=Date.now()){
  return critical.length?{blocked:true,reason:"USD yuqori ahamiyatli yangilik atrofidagi 15 daqiqalik xavfsizlik oynasi.",events:critical.map(e=>({event:e.event,time:e.time}))}:{blocked:false,reason:"Hozir 15 daqiqalik yuqori ahamiyatli USD yangilik blokirovkasi yo‘q."};
 }
 function aiConfig(env){
- const useNvidia=env.AI_PROVIDER==="nvidia"||(!env.OPENROUTER_API_KEY&&Boolean(env.NVIDIA_API_KEY));
+ const openRouterKey=env.OPENROUTER_API_KEY||env.OpenRouter_ap_key;
+ const useNvidia=env.AI_PROVIDER==="nvidia"||(!openRouterKey&&Boolean(env.NVIDIA_API_KEY));
  if(useNvidia)return {provider:"NVIDIA NIM",key:env.NVIDIA_API_KEY,endpoint:"https://integrate.api.nvidia.com/v1/chat/completions",model:env.NVIDIA_MODEL||"meta/llama-3.3-70b-instruct"};
- return {provider:"OpenRouter",key:env.OPENROUTER_API_KEY,endpoint:"https://openrouter.ai/api/v1/chat/completions",model:env.OPENROUTER_MODEL||"openai/gpt-4o-mini"};
+ return {provider:"OpenRouter",key:openRouterKey,endpoint:"https://openrouter.ai/api/v1/chat/completions",model:env.OPENROUTER_MODEL||"openai/gpt-4o-mini"};
 }
 async function askAI(env,messages,options={}){
  const cfg=aiConfig(env);
