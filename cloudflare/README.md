@@ -17,7 +17,8 @@ Cloudflare Dashboard → Workers & Pages → `gold-ai-trading-api` → Settings.
 
 Settings → Variables and Secrets bo‘limida quyidagilarni Secret sifatida qo‘shing:
 
-- `NVIDIA_API_KEY` — NVIDIA NIM kaliti (agar NVIDIA tanlansa).\n- `OPENROUTER_API_KEY` — OpenRouter kaliti (muqobil provayder).
+- `NVIDIA_API_KEY` — NVIDIA NIM kaliti (agar NVIDIA tanlansa).\n- `NVIDIA_API_KEY` — NVIDIA NIM kaliti.
+- `OPENROUTER_API_KEY` — OpenRouter kaliti (muqobil provayder).
 - `MT5_BRIDGE_TOKEN` — o‘zingiz yaratgan uzun tasodifiy token; aynan shu token MT5 EA inputiga ham kiritiladi.
 
 Ixtiyoriy text variable:
