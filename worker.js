@@ -123,13 +123,13 @@ export default {async fetch(request,env){
  const url=new URL(request.url),origin=request.headers.get("Origin")||"";
  if(request.method==="OPTIONS"){if(!ALLOWED_ORIGINS.has(origin))return new Response(null,{status:403});return new Response(null,{status:204,headers:cors(origin)});}
  if(origin&&!ALLOWED_ORIGINS.has(origin))return json({ok:false,message:"Origin ruxsat etilmagan."},403,origin);
- if(url.pathname==="/health"&&request.method==="GET"){const ai=aiConfig(env);return json({ok:true,service:"AL GOLD AI · XM MT5 EA Bridge",broker:"XM MT5",bridge_mode:"EA push + on-demand candle requests",kv_configured:Boolean(env.MT5_DATA),bridge_token_configured:Boolean(env.MT5_BRIDGE_TOKEN),ai_provider:ai.provider,ai_configured:Boolean(ai.key),ai_model:ai.model,trading_enabled:false,note:"MT5 EA must be running in desktop MT5. This service analyzes data only; order execution is disabled."},200,origin);}
+ if(url.pathname==="/health"&&request.method==="GET"){const ai=aiConfig(env);return json({ok:true,service:"AL GOLD AI · XM MT5 EA Bridge",broker:"XM MT5",bridge_mode:"EA push + on-demand candle requests",kv_configured:Boolean(env.MT5_DATA),bridge_token_configured:Boolean(env.MT5_BRIDGE_TOKEN),ai_provider:ai.provider,ai_configured:Boolean(ai.key),ai_model:ai.model,calendar_provider:"Trading Economics",calendar_configured:Boolean(env.TRADING_ECONOMICS_API_KEY),trading_enabled:false,note:"MT5 EA must be running in desktop MT5. This service analyzes data only; order execution is disabled."},200,origin);}
  if(url.pathname==="/api/economic-calendar"&&request.method==="GET"){
   if(!await rateLimit(request,env,"calendar",20))return json({ok:false,message:"Calendar rate limit yoki MT5_DATA KV sozlamasi mavjud emas."},429,origin);
   const calendar=await economicCalendar(env);
   return json({ok:calendar.available,...calendar,news_risk:newsRisk(calendar)},calendar.available?200:503,origin);
  }
- if(url.pathname==="/api/ai-status"&&request.method==="GET"){const ai=aiConfig(env);return json({configured:Boolean(ai.key),provider:ai.provider,model:ai.model,modules:MODULES.length,test_endpoint:"/api/ai-test"},200,origin);}
+ if(url.pathname==="/api/ai-status"&&request.method==="GET"){const ai=aiConfig(env);return json({configured:Boolean(ai.key),provider:ai.provider,model:ai.model,modules:MODULES.length,calendar_provider:"Trading Economics",calendar_configured:Boolean(env.TRADING_ECONOMICS_API_KEY),calendar_endpoint:"/api/economic-calendar",test_endpoint:"/api/ai-test"},200,origin);}
  if(url.pathname==="/api/ai-test"&&request.method==="POST"){
   if(!await rateLimit(request,env,"ai-test",6))return json({ok:false,message:"AI test rate limit yoki MT5_DATA KV sozlamasi mavjud emas."},429,origin);
   const cfg=aiConfig(env);if(!cfg.key)return json({ok:false,configured:false,message:"NVIDIA_API_KEY yoki OPENROUTER_API_KEY secret topilmadi."},503,origin);
