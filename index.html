@@ -113,7 +113,7 @@ $("saveAccount").onclick=()=>{
  const profile={id:(crypto.randomUUID?crypto.randomUUID():String(Date.now())+String(Math.random())),broker,server,mode:accountMode,login,createdAt:new Date().toISOString()};
  list.push(profile);localStorage.setItem(accountStoreKey,JSON.stringify(list));localStorage.setItem(activeAccountKey,profile.id);setMode(accountMode);$("mt5Status").textContent="Hisob profili qo‘shildi va faol qilindi · MT5 serveriga hali ulanmagan";renderAccounts();
 };
-$("testAccount").onclick=()=>{$("mt5Status").textContent="Ulanmadi: MT5 bridge serveri hali sozlanmagan";$("connectionStatus").textContent="● MT5 bridge: sozlanmagan";$("orderState").textContent="MT5 bridge yo‘q — hech qanday order yuborilmadi.";};
+$("testAccount").onclick=()=>{$("mt5Status").textContent="Ulanmadi: MT5 bridge serveri hali sozlanmagan";const connectionStatus=$("connectionStatus");if(connectionStatus)connectionStatus.textContent="● MT5 bridge: sozlanmagan";const orderState=$("orderState");if(orderState)orderState.textContent="MT5 bridge yo‘q — hech qanday order yuborilmadi.";};
 renderAccounts();
 const activeSaved=getAccounts().find(x=>x.id===localStorage.getItem(activeAccountKey));if(activeSaved){$("brokerName").value=activeSaved.broker;$("serverName").value=activeSaved.server;$("accountMode").value=activeSaved.mode;$("accountLogin").value=activeSaved.login;setMode(activeSaved.mode);}
 renderModules();
