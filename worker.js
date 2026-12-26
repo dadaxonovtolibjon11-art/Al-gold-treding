@@ -10,7 +10,7 @@ async function readBody(req,maxBytes=1000000){
  if(size>maxBytes)return null;
  try{return await req.json();}catch{return null;}
 }
-function timeframe(s){return TIMEFRAMES.includes(s)?s:"15m";}
+function timeframe(s){return TIMEFRAMES.includes(s)?s:null;}
 function sleep(ms){return new Promise(resolve=>setTimeout(resolve,ms));}
 function aiConfig(env){
  const useNvidia=env.AI_PROVIDER==="nvidia"||(!env.OPENROUTER_API_KEY&&Boolean(env.NVIDIA_API_KEY));
@@ -128,16 +128,17 @@ export default {async fetch(request,env){
   const body=await readBody(request);if(!body)return json({ok:false,message:"JSON so'rov noto'g'ri."},400,origin);
   const symbol=typeof body.symbol==="string"?body.symbol.trim():"";
   if(!/^[A-Za-z0-9._#-]{1,32}$/.test(symbol))return json({ok:false,message:"MT5 symbol noto'g'ri yoki tanlanmagan."},400,origin);
-  const tf=timeframe(body.timeframe),active=Array.isArray(body.active_modules)?body.active_modules.filter(x=>MODULES.includes(x)).slice(0,7):MODULES;
+  const tf=timeframe(body.timeframe||"15m");if(!tf)return json({ok:false,message:"timeframe noto‘g‘ri. Mavjud qiymatlar: 1m, 5m, 15m, 30m, 1h, 4h, 1d."},400,origin);
+  const active=Array.isArray(body.active_modules)?body.active_modules.filter(x=>MODULES.includes(x)).slice(0,7):MODULES;
   if(!active.length)return json({ok:false,message:"Kamida bitta AI modulni yoqing."},400,origin);
   const id=crypto.randomUUID();
   await env.MT5_DATA.put("mt5:pending:"+id,JSON.stringify({id,symbol,timeframe:tf}),{expirationTtl:45});
   let market=null;
   for(let i=0;i<18;i++){await sleep(1000);const raw=await env.MT5_DATA.get("mt5:market:"+id);if(raw){market=JSON.parse(raw);break;}}
   if(!market)return json({ok:false,bridge_connected:false,message:"MT5 EA javob bermadi. Desktop MT5 ochiq, Algo Trading yoqilgan va Worker URL ruxsat etilganini tekshiring."},504,origin);
-  if(market.symbol!==symbol||market.timeframe!==tf||!Array.isArray(market.bars)||market.bars.length<50)return json({ok:false,message:"MT5 EA noto'g'ri yoki 50 tadan kam sham yubordi."},502,origin);
+  if(market.symbol!==symbol||market.timeframe!==tf||!Array.isArray(market.bars)||market.bars.length<200)return json({ok:false,message:"MT5 EA mos instrument/timeframe va 200–1500 ta yopilgan sham yuborishi kerak."},502,origin);
   const bars=market.bars.slice(-200).map(b=>({time:Number(b.time),open:Number(b.open),high:Number(b.high),low:Number(b.low),close:Number(b.close),volume:Number(b.volume||0)}));
-  if(bars.some(b=>![b.time,b.open,b.high,b.low,b.close].every(Number.isFinite)||b.high<Math.max(b.open,b.close,b.low)||b.low>Math.min(b.open,b.close,b.high)))return json({ok:false,message:"MT5 sham formati yoki OHLC tartibi noto'g'ri."},502,origin);
+  if(bars.some((b,i)=>![b.time,b.open,b.high,b.low,b.close].every(Number.isFinite)||b.time<=0||b.open<=0||b.high<=0||b.low<=0||b.close<=0||b.high<Math.max(b.open,b.close,b.low)||b.low>Math.min(b.open,b.close,b.high)||(i>0&&b.time<=bars[i-1].time)))return json({ok:false,message:"MT5 shamlarida narx, vaqt, tartib yoki OHLC qiymati noto‘g‘ri."},502,origin);
   const last=bars[bars.length-1],prev=bars[bars.length-2],technical=technicalContext(bars);
   const snapshot={symbol,description:market.description||"",broker:"XM MT5",timeframe:tf,source:"XM MT5 desktop terminal via EA",latest_price:last.close,latest_candle_change_percent:prev.close?Number(((last.close-prev.close)/prev.close*100).toFixed(4)):0,market_context:technical,bars,requested_modules:active};
   try{
