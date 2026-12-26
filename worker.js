@@ -41,7 +41,7 @@ async function economicCalendar(env){
   const raw=await response.json();
   if(!Array.isArray(raw))return {available:false,provider:"Trading Economics",events:[],message:"Calendar javobi noto‘g‘ri formatda."};
   const events=raw.filter(e=>Number(e.Importance)>=2&&(/united states/i.test(String(e.Country||""))||String(e.Currency||"").toUpperCase()==="USD"))
-   .map(e=>({time:String(e.Date||""),timestamp:Date.parse(String(e.Date||"")),country:String(e.Country||""),event:String(e.Event||e.Category||""),importance:Number(e.Importance),currency:String(e.Currency||"USD"),forecast:String(e.Forecast||""),previous:String(e.Previous||""),actual:String(e.Actual||""),source:"Trading Economics"}))
+   .map(e=>({time:String(e.Date||""),timestamp:Date.parse(String(e.Date||"")),country:String(e.Country||""),event:String(e.Event||e.Category||""),importance:Number(e.Importance),date_span:String(e.DateSpan||"0"),currency:String(e.Currency||"USD"),forecast:String(e.Forecast||""),previous:String(e.Previous||""),actual:String(e.Actual||""),source:"Trading Economics"}))
    .filter(e=>Number.isFinite(e.timestamp)&&e.event).sort((a,b)=>a.timestamp-b.timestamp).slice(0,100);
   const value={available:true,provider:"Trading Economics",updated_at:new Date().toISOString(),window_utc:{from,to},events};
   if(env.MT5_DATA)await env.MT5_DATA.put(cacheKey,JSON.stringify(value),{expirationTtl:60});
@@ -50,8 +50,8 @@ async function economicCalendar(env){
 }
 function newsRisk(calendar,now=Date.now()){
  if(!calendar?.available)return {blocked:true,reason:"Iqtisodiy kalendar tasdiqlanmadi."};
- const critical=(calendar.events||[]).filter(e=>e.importance>=3&&Math.abs(e.timestamp-now)<=15*60*1000);
- return critical.length?{blocked:true,reason:"USD yuqori ahamiyatli yangilik atrofidagi 15 daqiqalik xavfsizlik oynasi.",events:critical.map(e=>({event:e.event,time:e.time}))}:{blocked:false,reason:"Hozir 15 daqiqalik yuqori ahamiyatli USD yangilik blokirovkasi yo‘q."};
+ const critical=(calendar.events||[]).filter(e=>e.importance>=3&&(e.date_span==="1"?utcDate(new Date(e.timestamp))===utcDate(new Date(now)):Math.abs(e.timestamp-now)<=15*60*1000));
+ return critical.length?{blocked:true,reason:"Yuqori ahamiyatli USD yangiligi: aniq vaqti noma’lum bo‘lsa butun UTC kuni, aks holda ±15 daqiqa bloklanadi.",events:critical.map(e=>({event:e.event,time:e.time,estimated_time:e.date_span==="1"}))}:{blocked:false,reason:"Hozir yuqori ahamiyatli USD yangilik blokirovkasi yo‘q."};
 }
 function aiConfig(env){
  const openRouterKey=env.OPENROUTER_API_KEY||env.OpenRouter_ap_key;
