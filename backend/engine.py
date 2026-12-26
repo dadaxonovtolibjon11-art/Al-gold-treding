@@ -40,8 +40,8 @@ def mt5_ready():
 def get_market(symbol, timeframe, bars):
     if timeframe not in TIMEFRAMES:
         return None, "Unsupported timeframe"
-    if not 100 <= bars <= 1500:
-        return None, "bars must be between 100 and 1500"
+    if not 200 <= bars <= 1500:
+        return None, "bars must be between 200 and 1500 for a reliable EMA200 context"
     with LOCK:
         ok, error = mt5_ready()
         if not ok:
@@ -50,7 +50,7 @@ def get_market(symbol, timeframe, bars):
             return None, f"Symbol {symbol} not available in MT5 Market Watch"
         # Exclude shift 0: it is the still-forming candle and can repaint signals.
         rates = mt5.copy_rates_from_pos(symbol, TIMEFRAMES[timeframe], 1, bars)
-        if rates is None or len(rates) < 60:
+        if rates is None or len(rates) < 200:
             return None, f"Insufficient MT5 bars: {mt5.last_error()}"
         df = pd.DataFrame(rates)
         df["time"] = pd.to_datetime(df["time"], unit="s", utc=True)
