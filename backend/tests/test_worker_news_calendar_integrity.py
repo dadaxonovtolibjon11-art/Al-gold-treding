@@ -6,6 +6,14 @@ WORKER = (ROOT / "worker.js").read_text(encoding="utf-8")
 
 
 class WorkerNewsCalendarIntegrityTests(unittest.TestCase):
+    def test_deploy_workflow_provisions_kv_binding_before_deploy(self):
+        workflow = (ROOT / ".github" / "workflows" / "deploy-cloudflare.yml").read_text(encoding="utf-8")
+        self.assertIn('KV_NAMESPACE_TITLE: "AL_GOLD_MT5_DATA"', workflow)
+        self.assertIn('binding = "MT5_DATA"', workflow)
+        self.assertIn('Provision or reuse MT5_DATA KV namespace', workflow)
+        self.assertIn('Deploy Worker with MT5_DATA binding', workflow)
+        self.assertIn('secrets.CLOUDFLARE_API_TOKEN', workflow)
+
     def test_calendar_provider_is_secret_only(self):
         self.assertIn('env.TRADING_ECONOMICS_API_KEY', WORKER)
         self.assertIn('https://api.tradingeconomics.com/calendar/country/All/', WORKER)
