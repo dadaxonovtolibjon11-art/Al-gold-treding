@@ -21,7 +21,7 @@ class MarketAnalysisTests(unittest.TestCase):
         self.assertIn("ema50_distance_atr", features.columns)
         self.assertTrue(np.isfinite(features["atr14"].iloc[-1]))
         changed = bars.copy()
-        changed.loc[len(changed) - 1, "close"] += 100
+        changed.loc[len(changed) - 1, ["close", "high"]] += 100
         earlier = build_features(changed).iloc[:-1]
         original = build_features(bars).iloc[:-1]
         pd.testing.assert_frame_equal(earlier, original)
