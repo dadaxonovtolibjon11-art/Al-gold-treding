@@ -48,7 +48,8 @@ def get_market(symbol, timeframe, bars):
             return None, error
         if not mt5.symbol_select(symbol, True):
             return None, f"Symbol {symbol} not available in MT5 Market Watch"
-        # Exclude shift 0: it is the still-forming candle and can repaint signals.\n        rates = mt5.copy_rates_from_pos(symbol, TIMEFRAMES[timeframe], 1, bars)
+        # Exclude shift 0: it is the still-forming candle and can repaint signals.
+        rates = mt5.copy_rates_from_pos(symbol, TIMEFRAMES[timeframe], 1, bars)
         if rates is None or len(rates) < 60:
             return None, f"Insufficient MT5 bars: {mt5.last_error()}"
         df = pd.DataFrame(rates)
@@ -193,7 +194,10 @@ def market():
         return denied
     symbol = request.args.get("symbol", os.getenv("MT5_SYMBOL", "XAUUSD"))
     timeframe = request.args.get("timeframe", os.getenv("MT5_TIMEFRAME", "M15")).upper()
-    try:\n        bars = int(request.args.get("bars", os.getenv("MT5_BARS", "300")))\n    except (TypeError, ValueError):\n        return jsonify({"error": "bars must be an integer between 100 and 1500"}), 400
+    try:
+        bars = int(request.args.get("bars", os.getenv("MT5_BARS", "300")))
+    except (TypeError, ValueError):
+        return jsonify({"error": "bars must be an integer between 100 and 1500"}), 400
     df, error = get_market(symbol, timeframe, bars)
     if error:
         return jsonify({"error": error}), 503
