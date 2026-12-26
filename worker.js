@@ -162,17 +162,29 @@ export default {async fetch(request,env){
   try{
    const ai=await askAI(env,[{role:"system",content:"You are a cautious market analyst for the exact MT5 instrument and timeframe supplied. It may be any instrument in the terminal; never assume gold from its symbol alone. Use supplied indicators and price-action structures as facts. Never invent prices, indicators, fundamentals or news. No live economic calendar/news feed is connected; News AI must explicitly report unavailable and must not guess. Return valid JSON only: {results:[{module,bias,confidence,analysis,invalidation,risk_note,risk_ok,news_available}]}. bias is bullish/bearish/neutral; confidence is 0-100. Each module must independently analyze its role. For Risk Guard AI, risk_ok must be true only when all supplied safety facts are known and no material red flag exists; if spread/session/news risk is unknown, set false. For other modules risk_ok may be null. Weak evidence means neutral and low confidence. This is analysis only; never claim to place orders."},{role:"user",content:"Analyze each requested module independently. Return valid JSON only. "+JSON.stringify(snapshot)}],{max_tokens:1800});
    let parsed;try{const raw=ai.answer.replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,"");parsed=JSON.parse(raw);}catch{return json({ok:false,message:"AI javobi JSON emas."},502,origin);}
-   const results=Array.isArray(parsed.results)?parsed.results.filter(x=>x&&typeof x==="object"&&active.includes(x.module)&&typeof x.module==="string").map(x=>({...x,confidence:Math.max(0,Math.min(100,Number(x.confidence)||0)),bias:["bullish","bearish","neutral"].includes(String(x.bias).toLowerCase())?String(x.bias).toLowerCase():"neutral"})):[];
+   const resultByModule=new Map();
+   if(Array.isArray(parsed.results)){
+    for(const item of parsed.results){
+     if(!item||typeof item!=="object"||typeof item.module!=="string"||!active.includes(item.module)||resultByModule.has(item.module))continue;
+     const confidence=Number(item.confidence);
+     resultByModule.set(item.module,{...item,confidence:Number.isFinite(confidence)?Math.max(0,Math.min(100,confidence)):0,bias:["bullish","bearish","neutral"].includes(String(item.bias).toLowerCase())?String(item.bias).toLowerCase():"neutral"});
+    }
+   }
+   const results=[...resultByModule.values()];
    const risk=results.find(x=>x.module==="Risk Guard AI");
    const news=results.find(x=>x.module==="News AI");
-   const directional=results.filter(x=>["Trend AI","Scalping AI","Technical AI","Price Action AI","Volatility AI"].includes(x.module)&&x.confidence>=60&&x.bias!=="neutral");
-   const bullish=directional.filter(x=>x.bias==="bullish").length;
-   const bearish=directional.filter(x=>x.bias==="bearish").length;
+   const directionalModules=["Trend AI","Scalping AI","Technical AI","Price Action AI","Volatility AI"];
+   const directional=results.filter(x=>directionalModules.includes(x.module));
+   const allDirectionalPresent=directionalModules.every(name=>directional.some(x=>x.module===name));
+   const qualified=directional.filter(x=>x.confidence>=60&&x.bias!=="neutral");
+   const bullish=qualified.filter(x=>x.bias==="bullish").length;
+   const bearish=qualified.filter(x=>x.bias==="bearish").length;
    let consensus={direction:"WAIT",confirmed:false,reason:"Yetarli mustaqil tasdiq yoki xavfsizlik ruxsati yo‘q."};
    if(!risk||risk.risk_ok!==true)consensus.reason="Risk Guard xavfsizlikni tasdiqlamadi; savdo signali bloklandi.";
    else if(!news||news.available===false||news.news_available!==true)consensus.reason="Jonli iqtisodiy kalendar tasdiqlanmagan; yangilik xavfi noma’lum.";
-   else if(bullish>=4)consensus={direction:"BUY_BIAS",confirmed:true,reason:"5 yo‘nalish modulidan kamida 4 tasi bullish va Risk Guard tasdiqladi."};
-   else if(bearish>=4)consensus={direction:"SELL_BIAS",confirmed:true,reason:"5 yo‘nalish modulidan kamida 4 tasi bearish va Risk Guard tasdiqladi."};
+   else if(!allDirectionalPresent)consensus.reason="5 ta mustaqil yo‘nalish modulining barchasi javob bermadi.";
+   else if(bullish>=4)consensus={direction:"BUY_BIAS",confirmed:true,reason:"5 ta noyob yo‘nalish modulidan kamida 4 tasi bullish va Risk Guard tasdiqladi."};
+   else if(bearish>=4)consensus={direction:"SELL_BIAS",confirmed:true,reason:"5 ta noyob yo‘nalish modulidan kamida 4 tasi bearish va Risk Guard tasdiqladi."};
    else consensus.reason="5 yo‘nalish modulidan 4 tasi bir tomonga kelishmadi.";
    return json({ok:results.length>0,symbol,description:snapshot.description,broker:"XM MT5",timeframe:tf,source:snapshot.source,latest_price:last.close,market_context:technical,ai_provider:ai.provider,ai_model:ai.model,available_modules:results.length,requested_modules:active.length,results,consensus,trading_enabled:false,note:"Tahlil yakunlandi. Brokerga order yuborilmaydi."},200,origin);
   }catch(error){return json({ok:false,message:String(error.message||error).slice(0,240)},502,origin);}
