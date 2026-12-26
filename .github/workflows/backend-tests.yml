@@ -14,6 +14,7 @@ on:
       - "backend/**"
       - "cloudflare/**"
       - "worker.js"
+      - "index.html"
       - ".github/workflows/backend-tests.yml"
 
 jobs:
