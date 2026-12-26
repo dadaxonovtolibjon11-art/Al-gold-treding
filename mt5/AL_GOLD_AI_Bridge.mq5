@@ -202,7 +202,8 @@ bool SendRequestedMarket(const string request_json)
    MqlRates rates[];
    ArraySetAsSeries(rates,false);
    // Start at shift 1 so only fully closed candles are sent; shift 0 is still forming.
-   int copied=CopyRates(symbol,tf,1,InpBarsToSend,rates);
+   int safeBars=MathMax(200,MathMin(1500,InpBarsToSend));
+   int copied=CopyRates(symbol,tf,1,safeBars,rates);
    if(copied<200)
    {
       Print("AL GOLD AI: not enough history for ",symbol," ",tf_name,
