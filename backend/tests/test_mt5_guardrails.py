@@ -40,6 +40,9 @@ class MT5GuardrailSourceTests(unittest.TestCase):
         self.assertIn('news.news_available!==true', WORKER)
         self.assertIn('bullish>=4', WORKER)
         self.assertIn('bearish>=4', WORKER)
+        self.assertIn('resultByModule.has(item.module)', WORKER)
+        self.assertIn('allDirectionalPresent', WORKER)
+        self.assertIn('directionalModules.every', WORKER)
 
     def test_worker_rate_limits_ai_and_disables_caching(self):
         self.assertIn("async function rateLimit", WORKER)
