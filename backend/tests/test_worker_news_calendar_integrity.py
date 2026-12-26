@@ -20,6 +20,8 @@ class WorkerNewsCalendarIntegrityTests(unittest.TestCase):
     def test_high_impact_usd_news_has_time_veto(self):
         self.assertIn('e.importance>=3', WORKER)
         self.assertIn('15*60*1000', WORKER)
+        self.assertIn('e.date_span==="1"', WORKER)
+        self.assertIn('estimated_time:e.date_span==="1"', WORKER)
         self.assertIn('GET /api/economic-calendar', (ROOT / "cloudflare" / "README.md").read_text(encoding="utf-8"))
 
 
