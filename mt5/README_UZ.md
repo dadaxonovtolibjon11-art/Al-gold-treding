@@ -1,6 +1,6 @@
 # AL GOLD AI — XM MT5 Bridge (Uzbek)
 
-Bu ko'prik **faqat o'qish va tahlil** uchun. EA order ochmaydi, o'zgartirmaydi yoki yopmaydi.
+`AL_GOLD_AI_Bridge.mq5` **faqat o‘qish va tahlil** uchun. Order ijrosi alohida `AL_GOLD_DEMO_Executor.mq5` faylida va DEMO hisobga qattiq cheklangan.
 
 ## Arxitektura
 
@@ -9,7 +9,7 @@ Bu ko'prik **faqat o'qish va tahlil** uchun. EA order ochmaydi, o'zgartirmaydi y
 3. Maxfiy `MT5_BRIDGE_TOKEN` Worker secret va MT5 EA inputida bir xil bo'ladi.
 4. MT5 desktop terminalidagi EA broker terminalida mavjud instrumentlar ro'yxatini yuboradi.
 5. Ilova tahlil so'raganda Worker MT5 EA'ga symbol/timeframe so'rovini navbatga qo'yadi; EA shamlarni olib Worker'ga qaytaradi.
-6. Worker OpenRouter orqali tahlil qiladi.
+6. Worker NVIDIA NIM yoki OpenRouter orqali tahlil qiladi.
 
 ## 1. Cloudflare sozlamalari
 
@@ -17,7 +17,7 @@ Bu ko'prik **faqat o'qish va tahlil** uchun. EA order ochmaydi, o'zgartirmaydi y
 2. **Bindings** → Add → **KV namespace**.
 3. Variable name: `MT5_DATA`; yangi KV namespace yarating yoki tanlang.
 4. **Variables and Secrets** bo'limida `MT5_BRIDGE_TOKEN` nomli **Secret** yarating. Kuchli tasodifiy token ishlating. Uni chatga yoki GitHub'ga joylamang.
-5. Mavjud `OPENROUTER_API_KEY` secret saqlanganini tekshiring; uning qiymatini hech kimga yubormang.
+5. NVIDIA ishlatish uchun `NVIDIA_API_KEY` secret yarating va `AI_PROVIDER=nvidia` variable qo‘ying. Model: `meta/llama-3.3-70b-instruct`. Muqobil: `OPENROUTER_API_KEY`. Kalit qiymatini hech kimga yubormang.
 6. Worker'ni qayta deploy qiling.
 7. Worker URL manzilini brauzerda `/health` bilan tekshiring. Javobda `kv_configured:true`, `bridge_token_configured:true` ko'rinishi kerak.
 
@@ -33,6 +33,7 @@ Bu ko'prik **faqat o'qish va tahlil** uchun. EA order ochmaydi, o'zgartirmaydi y
 6. EA Inputs:
    - `InpWorkerURL`: Worker'ning haqiqiy HTTPS URL'i.
    - `InpBridgeToken`: Cloudflare'da yaratgan `MT5_BRIDGE_TOKEN` bilan aynan bir xil qiymat.
+   - `InpBarsToSend`: kamida 200, odatiy qiymat 300.
    - Qolgan qiymatlar dastlabki holatda qolishi mumkin.
 7. MT5'da Algo Trading'ni yoqing va terminalni internetga ulangan holda ochiq qoldiring.
 
@@ -53,3 +54,19 @@ EA MT5 terminali brokerdan ko'ra oladigan instrument nomlarini `SymbolsTotal(fal
 - EA faqat ma'lumot uzatadi. Savdo ijrosi, demo orderlar va avtomatik savdo bu versiyada yoqilmagan.
 - Real savdoni yoqishdan oldin alohida xavfsizlik tekshiruvlari va demo sinovlar talab qilinadi.
 - Broker parolini EA inputiga, Worker secret'ga yoki GitHub'ga kiritmang. MT5 terminalining o'zida login qilingan bo'lishi kifoya.
+
+
+## 4. DEMO order ijrosi (alohida EA)
+
+`AL_GOLD_DEMO_Executor.mq5` — faqat DEMO hisobda ishlaydigan, mustaqil ijro EA. REAL va contest hisoblar kod ichida rad etiladi.
+
+**Dastlabki xavfsiz holat:** `InpTradingEnabled=false`, `InpEmergencyStop=true`. EA hech qanday order ochmaydi. DEMO sinoviga tayyorlashda:
+1. MT5 hisobingiz DEMO ekanini tekshiring.
+2. MetaEditor’da executor faylini compile qiling.
+3. EA Inputs’da aniq DEMO login (`InpExpectedLogin`) va server (`InpExpectedServer`) ni kiriting.
+4. Dastlab `InpTradingEnabled=false` va `InpEmergencyStop=true` holatida ulab, Journal loglarini tekshiring.
+5. Faqat alohida nazoratli DEMO sinovida `InpTradingEnabled=true` va `InpEmergencyStop=false` qiling.
+
+EA 2% dan yuqori riskni qabul qilmaydi; lotni broker `OrderCalcProfit` hisobidan chiqaradi, broker minimal loti riskdan oshsa orderni bloklaydi. Har bir orderda broker-side SL va 2R TP bo‘lishi shart. Bitta symbol/magic pozitsiya, spread cheklovi, 4% kunlik equity drawdown to‘sig‘i, free-margin buferi va yopilgan sham signali ishlatiladi. STOP inputi yoqilganida yangi orderlar bloklanadi.
+
+Bu MetaEditor’da kompilyatsiya va broker DEMO hisobida amaliy tekshiruvdan o‘tmagan manba kodidir. Real hisob ijrosi mavjud emas va yoqilmaydi. Yangiliklar kalendari integratsiyasi tayyor bo‘lmaguncha EA avtomatik news blackoutni bajarmaydi; real hisobga ko‘chirish mumkin emas.
