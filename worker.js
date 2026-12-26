@@ -8,6 +8,52 @@ function auth(req,env){return Boolean(env.MT5_BRIDGE_TOKEN)&&req.headers.get("Au
 async function readBody(req){try{return await req.json();}catch{return null;}}
 function timeframe(s){return TIMEFRAMES.includes(s)?s:"15m";}
 function sleep(ms){return new Promise(resolve=>setTimeout(resolve,ms));}
+
+function emaLast(values,period){
+ if(values.length<period)return null;
+ const k=2/(period+1);let v=values[0];
+ for(let i=1;i<values.length;i++)v=values[i]*k+v*(1-k);
+ return Number(v.toFixed(8));
+}
+function technicalContext(bars){
+ const close=bars.map(b=>b.close),trs=[],atr=[];
+ for(let i=0;i<bars.length;i++){
+  const p=i?bars[i-1].close:bars[i].close;
+  trs.push(Math.max(bars[i].high-bars[i].low,Math.abs(bars[i].high-p),Math.abs(bars[i].low-p)));
+  atr.push(null);
+ }
+ if(bars.length>=14){
+  let v=trs.slice(0,14).reduce((a,b)=>a+b,0)/14;atr[13]=v;
+  for(let i=14;i<bars.length;i++){v=(v*13+trs[i])/14;atr[i]=v;}
+ }
+ let gain=0,loss=0,rsi=null;
+ if(close.length>=15){
+  for(let i=1;i<=14;i++){const d=close[i]-close[i-1];gain+=Math.max(0,d);loss+=Math.max(0,-d);}
+  gain/=14;loss/=14;
+  for(let i=15;i<close.length;i++){const d=close[i]-close[i-1];gain=(gain*13+Math.max(0,d))/14;loss=(loss*13+Math.max(0,-d))/14;}
+  rsi=loss===0?100:Number((100-100/(1+gain/loss)).toFixed(2));
+ }
+ const fvg=[];
+ for(let i=2;i<bars.length;i++){
+  const left=bars[i-2],right=bars[i];
+  if(left.high<right.low)fvg.push({type:"bullish",lower:left.high,upper:right.low,candle_index:i});
+  else if(left.low>right.high)fvg.push({type:"bearish",lower:right.high,upper:left.low,candle_index:i});
+ }
+ const ob=[],start=Math.max(11,bars.length-80);
+ for(let i=start+1;i<bars.length;i++){
+  const a=atr[i]||0;if(a<=0)continue;
+  const cur=bars[i],prior=bars.slice(i-10,i),body=cur.close-cur.open;
+  const bull=body>=1.5*a&&cur.close>Math.max(...prior.map(x=>x.high));
+  const bear=-body>=1.5*a&&cur.close<Math.min(...prior.map(x=>x.low));
+  if(!bull&&!bear)continue;
+  for(let j=i-1;j>=Math.max(start-1,i-6);j--){
+   const c=bars[j],opposite=bull?c.close<c.open:c.close>c.open;
+   if(opposite){ob.push({type:bull?"bullish":"bearish",lower:c.low,upper:c.high,candle_index:j,break_candle_index:i});break;}
+  }
+ }
+ const lastAtr=atr[atr.length-1];
+ return {indicators:{ema50:emaLast(close,50),ema200:emaLast(close,200),rsi14:rsi,atr14:lastAtr===null?null:Number(lastAtr.toFixed(8))},fair_value_gaps:fvg.slice(-5).reverse(),order_blocks:ob.slice(-5).reverse(),candle_count:bars.length};
+}
 export default {async fetch(request,env){
  const url=new URL(request.url),origin=request.headers.get("Origin")||"";
  if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors(origin)});
@@ -65,15 +111,15 @@ export default {async fetch(request,env){
   if(!market)return json({ok:false,bridge_connected:false,message:"MT5 EA javob bermadi. Desktop MT5 ochiq, Algo Trading yoqilgan va Worker URL ruxsat etilganini tekshiring."},504,origin);
   if(market.symbol!==symbol||market.timeframe!==tf||!Array.isArray(market.bars)||market.bars.length<50)return json({ok:false,message:"MT5 EA noto'g'ri yoki 50 tadan kam sham yubordi."},502,origin);
   const bars=market.bars.slice(-200).map(b=>({time:Number(b.time),open:Number(b.open),high:Number(b.high),low:Number(b.low),close:Number(b.close),volume:Number(b.volume||0)}));
-  if(bars.some(b=>![b.time,b.open,b.high,b.low,b.close].every(Number.isFinite)))return json({ok:false,message:"MT5 sham formati noto'g'ri."},502,origin);
-  const last=bars[bars.length-1],prev=bars[bars.length-2];
-  const snapshot={symbol,description:market.description||"",broker:"XM MT5",timeframe:tf,source:"XM MT5 desktop terminal via EA",latest_price:last.close,latest_candle_change_percent:prev.close?Number(((last.close-prev.close)/prev.close*100).toFixed(4)):0,bars:bars.slice(-100),requested_modules:active};
+  if(bars.some(b=>![b.time,b.open,b.high,b.low,b.close].every(Number.isFinite)||b.high<Math.max(b.open,b.close,b.low)||b.low>Math.min(b.open,b.close,b.high)))return json({ok:false,message:"MT5 sham formati yoki OHLC tartibi noto'g'ri."},502,origin);
+  const last=bars[bars.length-1],prev=bars[bars.length-2],technical=technicalContext(bars);
+  const snapshot={symbol,description:market.description||"",broker:"XM MT5",timeframe:tf,source:"XM MT5 desktop terminal via EA",latest_price:last.close,latest_candle_change_percent:prev.close?Number(((last.close-prev.close)/prev.close*100).toFixed(4)):0,market_context:technical,bars,requested_modules:active};
   try{
    const ai=await fetch("https://openrouter.ai/api/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+env.OPENROUTER_API_KEY,"Content-Type":"application/json","HTTP-Referer":APP,"X-Title":"AL GOLD AI"},body:JSON.stringify({model:env.OPENROUTER_MODEL||"openai/gpt-4o-mini",messages:[{role:"system",content:"You are a cautious market analyst for an XM MT5 account. Analyze only the exact instrument and timeframe in the supplied MT5 snapshot. It may be forex, metals, energies, commodities, indices, shares, ETFs or crypto CFDs if present in that actual terminal. Never infer instrument type solely from its symbol; use description. Do not invent prices, indicators, fundamentals or news. No live news feed is supplied; say so. Return JSON with results array; each item has module, bias (bullish/bearish/neutral), confidence (0-100), analysis, invalidation, risk_note. If evidence is weak use neutral and low confidence. Analysis only: never claim to place orders."},{role:"user",content:"Analyze each requested module independently. JSON only. "+JSON.stringify(snapshot)}],response_format:{type:"json_object"},max_tokens:1800,temperature:0.1})});
    const ap=await ai.json().catch(()=>({}));if(!ai.ok)return json({ok:false,message:ap?.error?.message||"OpenRouter tahlilni bajarmadi."},502,origin);
    let parsed;try{parsed=JSON.parse(ap?.choices?.[0]?.message?.content||"{}");}catch{return json({ok:false,message:"AI javobi JSON emas."},502,origin);}
    const results=Array.isArray(parsed.results)?parsed.results.filter(x=>active.includes(x.module)):[];
-   return json({ok:results.length>0,symbol,description:snapshot.description,broker:"XM MT5",timeframe:tf,source:snapshot.source,latest_price:last.close,available_modules:results.length,requested_modules:active.length,results,trading_enabled:false,note:"Tahlil yakunlandi. Brokerga order yuborilmaydi."},200,origin);
+   return json({ok:results.length>0,symbol,description:snapshot.description,broker:"XM MT5",timeframe:tf,source:snapshot.source,latest_price:last.close,market_context:technical,available_modules:results.length,requested_modules:active.length,results,trading_enabled:false,note:"Tahlil yakunlandi. Brokerga order yuborilmaydi."},200,origin);
   }catch{return json({ok:false,message:"OpenRouter AI xizmatiga ulanishda xato."},502,origin);}
  }
  if(url.pathname==="/api/gold-ai-analyze"||url.pathname==="/api/market"||url.pathname==="/api/ai-analyze")return json({ok:false,message:"Universal XM MT5 uchun /api/mt5-symbols va /api/mt5-ai-analyze endpointlaridan foydalaning.",trading_enabled:false},410,origin);
