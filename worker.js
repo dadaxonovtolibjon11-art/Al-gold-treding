@@ -8,6 +8,26 @@ function auth(req,env){return Boolean(env.MT5_BRIDGE_TOKEN)&&req.headers.get("Au
 async function readBody(req){try{return await req.json();}catch{return null;}}
 function timeframe(s){return TIMEFRAMES.includes(s)?s:"15m";}
 function sleep(ms){return new Promise(resolve=>setTimeout(resolve,ms));}
+function aiConfig(env){
+ const useNvidia=env.AI_PROVIDER==="nvidia"||(!env.OPENROUTER_API_KEY&&Boolean(env.NVIDIA_API_KEY));
+ if(useNvidia)return {provider:"NVIDIA NIM",key:env.NVIDIA_API_KEY,endpoint:"https://integrate.api.nvidia.com/v1/chat/completions",model:env.NVIDIA_MODEL||"meta/llama-3.3-70b-instruct"};
+ return {provider:"OpenRouter",key:env.OPENROUTER_API_KEY,endpoint:"https://openrouter.ai/api/v1/chat/completions",model:env.OPENROUTER_MODEL||"openai/gpt-4o-mini"};
+}
+async function askAI(env,messages,options={}){
+ const cfg=aiConfig(env);
+ if(!cfg.key)throw new Error("AI API key is not configured");
+ const headers={"Authorization":"Bearer "+cfg.key,"Content-Type":"application/json"};
+ if(cfg.provider==="OpenRouter"){headers["HTTP-Referer"]=APP;headers["X-Title"]="AL GOLD AI";}
+ const response=await fetch(cfg.endpoint,{method:"POST",headers,signal:AbortSignal.timeout(45000),
+  body:JSON.stringify({model:options.model||cfg.model,messages,temperature:options.temperature??0.1,
+   max_tokens:options.max_tokens??1200})});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(data?.error?.message||cfg.provider+" HTTP "+response.status);
+ const content=data?.choices?.[0]?.message?.content;
+ const answer=typeof content==="string"?content:Array.isArray(content)?content.map(x=>x.text||"").join("\n"):"";
+ if(!answer.trim())throw new Error("AI returned an empty response");
+ return {provider:cfg.provider,model:options.model||cfg.model,answer:answer.trim()};
+}
 
 function emaLast(values,period){
  if(values.length<period)return null;
@@ -57,14 +77,13 @@ function technicalContext(bars){
 export default {async fetch(request,env){
  const url=new URL(request.url),origin=request.headers.get("Origin")||"";
  if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors(origin)});
- if(url.pathname==="/health"&&request.method==="GET")return json({ok:true,service:"AL GOLD AI · XM MT5 EA Bridge",broker:"XM MT5",bridge_mode:"EA push + on-demand candle requests",kv_configured:Boolean(env.MT5_DATA),bridge_token_configured:Boolean(env.MT5_BRIDGE_TOKEN),ai_configured:Boolean(env.OPENROUTER_API_KEY),trading_enabled:false,note:"MT5 EA must be running in desktop MT5. This service analyzes data only; order execution is disabled."},200,origin);
- if(url.pathname==="/api/ai-status"&&request.method==="GET")return json({configured:Boolean(env.OPENROUTER_API_KEY),model:env.OPENROUTER_MODEL||"openai/gpt-4o-mini",modules:MODULES.length,test_endpoint:"/api/ai-test"},200,origin);
+ if(url.pathname==="/health"&&request.method==="GET"){const ai=aiConfig(env);return json({ok:true,service:"AL GOLD AI · XM MT5 EA Bridge",broker:"XM MT5",bridge_mode:"EA push + on-demand candle requests",kv_configured:Boolean(env.MT5_DATA),bridge_token_configured:Boolean(env.MT5_BRIDGE_TOKEN),ai_provider:ai.provider,ai_configured:Boolean(ai.key),ai_model:ai.model,trading_enabled:false,note:"MT5 EA must be running in desktop MT5. This service analyzes data only; order execution is disabled."},200,origin);}
+ if(url.pathname==="/api/ai-status"&&request.method==="GET"){const ai=aiConfig(env);return json({configured:Boolean(ai.key),provider:ai.provider,model:ai.model,modules:MODULES.length,test_endpoint:"/api/ai-test"},200,origin);}
  if(url.pathname==="/api/ai-test"&&request.method==="POST"){
-  if(!env.OPENROUTER_API_KEY)return json({ok:false,configured:false,message:"OPENROUTER_API_KEY secret topilmadi."},503,origin);
-  try{const r=await fetch("https://openrouter.ai/api/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+env.OPENROUTER_API_KEY,"Content-Type":"application/json","HTTP-Referer":APP,"X-Title":"AL GOLD AI"},body:JSON.stringify({model:env.OPENROUTER_MODEL||"openai/gpt-4o-mini",messages:[{role:"system",content:"Reply exactly: AL GOLD AI OpenRouter connection OK."},{role:"user",content:"Connectivity test only; no trading advice."}],max_tokens:24,temperature:0})});
-   const p=await r.json().catch(()=>({}));if(!r.ok)return json({ok:false,configured:true,message:p?.error?.message||"OpenRouter HTTP "+r.status},502,origin);
-   const answer=p?.choices?.[0]?.message?.content||"";return json({ok:Boolean(answer),configured:true,model:env.OPENROUTER_MODEL||"openai/gpt-4o-mini",message:answer||"AI javobi bo'sh."},200,origin);
-  }catch{return json({ok:false,configured:true,message:"OpenRouter bilan aloqa xatosi."},502,origin);}
+  const cfg=aiConfig(env);if(!cfg.key)return json({ok:false,configured:false,message:"NVIDIA_API_KEY yoki OPENROUTER_API_KEY secret topilmadi."},503,origin);
+  try{const result=await askAI(env,[{role:"system",content:"Reply exactly: AL GOLD AI AI connection OK."},{role:"user",content:"Connectivity test only; no trading advice."}],{max_tokens:32,temperature:0});
+   return json({ok:true,configured:true,provider:result.provider,model:result.model,message:result.answer},200,origin);
+  }catch(error){return json({ok:false,configured:true,message:String(error.message||error).slice(0,240)},502,origin);}
  }
  if(url.pathname==="/api/mt5-symbols-push"&&request.method==="POST"){
   if(!auth(request,env))return json({ok:false,message:"Bridge token noto'g'ri yoki sozlanmagan."},401,origin);
@@ -97,7 +116,7 @@ export default {async fetch(request,env){
   const data=JSON.parse(raw);return json({...data,bridge_connected:true},200,origin);
  }
  if(url.pathname==="/api/mt5-ai-analyze"&&request.method==="POST"){
-  if(!env.OPENROUTER_API_KEY)return json({ok:false,message:"OPENROUTER_API_KEY secret sozlanmagan."},503,origin);
+  if(!aiConfig(env).key)return json({ok:false,message:"NVIDIA_API_KEY yoki OPENROUTER_API_KEY secret sozlanmagan."},503,origin);
   if(!env.MT5_DATA)return json({ok:false,bridge_connected:false,message:"Cloudflare KV binding MT5_DATA sozlanmagan."},503,origin);
   const body=await readBody(request);if(!body)return json({ok:false,message:"JSON so'rov noto'g'ri."},400,origin);
   const symbol=typeof body.symbol==="string"?body.symbol.trim():"";
@@ -115,11 +134,10 @@ export default {async fetch(request,env){
   const last=bars[bars.length-1],prev=bars[bars.length-2],technical=technicalContext(bars);
   const snapshot={symbol,description:market.description||"",broker:"XM MT5",timeframe:tf,source:"XM MT5 desktop terminal via EA",latest_price:last.close,latest_candle_change_percent:prev.close?Number(((last.close-prev.close)/prev.close*100).toFixed(4)):0,market_context:technical,bars,requested_modules:active};
   try{
-   const ai=await fetch("https://openrouter.ai/api/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+env.OPENROUTER_API_KEY,"Content-Type":"application/json","HTTP-Referer":APP,"X-Title":"AL GOLD AI"},body:JSON.stringify({model:env.OPENROUTER_MODEL||"openai/gpt-4o-mini",messages:[{role:"system",content:"You are a cautious market analyst for an XM MT5 account. Analyze only the exact instrument and timeframe in the supplied MT5 snapshot. It may be forex, metals, energies, commodities, indices, shares, ETFs or crypto CFDs if present in that actual terminal. Never infer instrument type solely from its symbol; use description. Use the supplied deterministic market_context indicators, fair_value_gaps and order_blocks as calculated facts; do not recalculate or invent structures. Do not invent prices, indicators, fundamentals or news. No live news feed is supplied; say so. Return JSON with results array; each item has module, bias (bullish/bearish/neutral), confidence (0-100), analysis, invalidation, risk_note. If evidence is weak use neutral and low confidence. Analysis only: never claim to place orders."},{role:"user",content:"Analyze each requested module independently. JSON only. "+JSON.stringify(snapshot)}],response_format:{type:"json_object"},max_tokens:1800,temperature:0.1})});
-   const ap=await ai.json().catch(()=>({}));if(!ai.ok)return json({ok:false,message:ap?.error?.message||"OpenRouter tahlilni bajarmadi."},502,origin);
-   let parsed;try{parsed=JSON.parse(ap?.choices?.[0]?.message?.content||"{}");}catch{return json({ok:false,message:"AI javobi JSON emas."},502,origin);}
+   const ai=await askAI(env,[{role:"system",content:"You are a cautious market analyst for an XM MT5 account. Analyze only the exact instrument and timeframe in the supplied MT5 snapshot. It may be forex, metals, energies, commodities, indices, shares, ETFs or crypto CFDs if present in that actual terminal. Never infer instrument type solely from its symbol; use description. Use the supplied deterministic market_context indicators, fair_value_gaps and order_blocks as calculated facts; do not recalculate or invent structures. Do not invent prices, indicators, fundamentals or news. No live news feed is supplied; say so. Return JSON with results array; each item has module, bias (bullish/bearish/neutral), confidence (0-100), analysis, invalidation, risk_note. If evidence is weak use neutral and low confidence. Analysis only: never claim to place orders."},{role:"user",content:"Analyze each requested module independently. Return valid JSON only. "+JSON.stringify(snapshot)}],{max_tokens:1800});
+   let parsed;try{const raw=ai.answer.replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,"");parsed=JSON.parse(raw);}catch{return json({ok:false,message:"AI javobi JSON emas."},502,origin);}
    const results=Array.isArray(parsed.results)?parsed.results.filter(x=>active.includes(x.module)):[];
-   return json({ok:results.length>0,symbol,description:snapshot.description,broker:"XM MT5",timeframe:tf,source:snapshot.source,latest_price:last.close,market_context:technical,available_modules:results.length,requested_modules:active.length,results,trading_enabled:false,note:"Tahlil yakunlandi. Brokerga order yuborilmaydi."},200,origin);
+   return json({ok:results.length>0,symbol,description:snapshot.description,broker:"XM MT5",timeframe:tf,source:snapshot.source,latest_price:last.close,market_context:technical,ai_provider:ai.provider,ai_model:ai.model,available_modules:results.length,requested_modules:active.length,results,trading_enabled:false,note:"Tahlil yakunlandi. Brokerga order yuborilmaydi."},200,origin);
   }catch{return json({ok:false,message:"OpenRouter AI xizmatiga ulanishda xato."},502,origin);}
  }
  if(url.pathname==="/api/gold-ai-analyze"||url.pathname==="/api/market"||url.pathname==="/api/ai-analyze")return json({ok:false,message:"Universal XM MT5 uchun /api/mt5-symbols va /api/mt5-ai-analyze endpointlaridan foydalaning.",trading_enabled:false},410,origin);
