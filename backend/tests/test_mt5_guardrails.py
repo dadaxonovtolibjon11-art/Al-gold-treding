@@ -12,6 +12,7 @@ class MT5GuardrailSourceTests(unittest.TestCase):
     def test_executor_defaults_to_stopped(self):
         self.assertIn("InpTradingEnabled=false", EXECUTOR)
         self.assertIn("InpEmergencyStop=true", EXECUTOR)
+        self.assertIn("InpManualNewsClearConfirmed=false", EXECUTOR)
 
     def test_executor_hard_blocks_non_demo_accounts(self):
         self.assertIn("ACCOUNT_TRADE_MODE)!=ACCOUNT_TRADE_MODE_DEMO", EXECUTOR)
@@ -23,6 +24,7 @@ class MT5GuardrailSourceTests(unittest.TestCase):
         self.assertIn("OrderCalcProfit", EXECUTOR)
         self.assertIn("OrderCalcMargin", EXECUTOR)
         self.assertIn("DailyLossGuard()", EXECUTOR)
+        self.assertIn("if(!InpManualNewsClearConfirmed)", EXECUTOR)
         self.assertIn("trade.Buy", EXECUTOR)
         self.assertIn("trade.Sell", EXECUTOR)
         self.assertIn("sl,tp", EXECUTOR)
