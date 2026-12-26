@@ -126,7 +126,8 @@ export default {async fetch(request,env){
  if(origin&&!ALLOWED_ORIGINS.has(origin))return json({ok:false,message:"Origin ruxsat etilmagan."},403,origin);
  if(url.pathname==="/health"&&request.method==="GET"){const ai=aiConfig(env);return json({ok:true,service:"AL GOLD AI · XM MT5 EA Bridge",broker:"XM MT5",bridge_mode:"EA push + on-demand candle requests",kv_configured:Boolean(env.MT5_DATA),bridge_token_configured:Boolean(env.MT5_BRIDGE_TOKEN),ai_provider:ai.provider,ai_configured:Boolean(ai.key),ai_model:ai.model,calendar_provider:"Trading Economics",calendar_configured:Boolean(env.TRADING_ECONOMICS_API_KEY),trading_enabled:false,note:"MT5 EA must be running in desktop MT5. This service analyzes data only; order execution is disabled."},200,origin);}
  if(url.pathname==="/api/economic-calendar"&&request.method==="GET"){
-  if(!await rateLimit(request,env,"calendar",20))return json({ok:false,message:"Calendar rate limit yoki MT5_DATA KV sozlamasi mavjud emas."},429,origin);
+  if(!env.MT5_DATA)return json({ok:false,available:false,message:"Cloudflare KV binding MT5_DATA sozlanmagan; calendar request xavfsizlik uchun rad etildi."},503,origin);
+  if(!await rateLimit(request,env,"calendar",20))return json({ok:false,message:"Calendar rate limit oshib ketdi."},429,origin);
   const calendar=await economicCalendar(env);
   return json({ok:calendar.available,...calendar,news_risk:newsRisk(calendar)},calendar.available?200:503,origin);
  }
