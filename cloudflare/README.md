@@ -45,7 +45,7 @@ Kalitlar va tokenlarni GitHub kodi, HTML, telefon brauzeri yoki chatga yozmang.
 - Workflow uchun GitHub Actions Secret `CLOUDFLARE_API_TOKEN` kerak.
 - Yoki Cloudflare Dashboard orqali ayni branchdagi `worker.js` kodini qo‘lda deploy qiling.
 - Worker URL: `https://gold-ai-trading-api.<your-subdomain>.workers.dev`.
-- `/health` endpointida `kv_configured: true`, `bridge_token_configured: true`, `ai_configured: true` bo‘lishi kerak. Bu hali MT5 EA ulanganini anglatmaydi.
+- `/health` endpointida `kv_configured: true`, `bridge_token_configured: true`, `ai_configured: true`, `calendar_configured: true` bo‘lishi kerak. Bu hali MT5 EA ulanganini anglatmaydi.
 
 ## XM MT5 read-only bridge
 
