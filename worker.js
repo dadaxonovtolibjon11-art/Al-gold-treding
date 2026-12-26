@@ -5,7 +5,11 @@ const APP="https://dadaxonovtolibjon11-art.github.io/Al-gold-treding/";
 function cors(origin){return {"Access-Control-Allow-Origin":ALLOWED_ORIGINS.has(origin)?origin:"https://dadaxonovtolibjon11-art.github.io","Access-Control-Allow-Methods":"GET,POST,OPTIONS","Access-Control-Allow-Headers":"Content-Type,Authorization","Access-Control-Max-Age":"86400","Vary":"Origin"};}
 function json(data,status,origin){return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8",...cors(origin)}});}
 function auth(req,env){return Boolean(env.MT5_BRIDGE_TOKEN)&&req.headers.get("Authorization")==="Bearer "+env.MT5_BRIDGE_TOKEN;}
-async function readBody(req){try{return await req.json();}catch{return null;}}
+async function readBody(req,maxBytes=1000000){
+ const size=Number(req.headers.get("Content-Length")||0);
+ if(size>maxBytes)return null;
+ try{return await req.json();}catch{return null;}
+}
 function timeframe(s){return TIMEFRAMES.includes(s)?s:"15m";}
 function sleep(ms){return new Promise(resolve=>setTimeout(resolve,ms));}
 function aiConfig(env){
@@ -76,7 +80,8 @@ function technicalContext(bars){
 }
 export default {async fetch(request,env){
  const url=new URL(request.url),origin=request.headers.get("Origin")||"";
- if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors(origin)});
+ if(request.method==="OPTIONS"){if(!ALLOWED_ORIGINS.has(origin))return new Response(null,{status:403});return new Response(null,{status:204,headers:cors(origin)});}
+ if(origin&&!ALLOWED_ORIGINS.has(origin))return json({ok:false,message:"Origin ruxsat etilmagan."},403,origin);
  if(url.pathname==="/health"&&request.method==="GET"){const ai=aiConfig(env);return json({ok:true,service:"AL GOLD AI · XM MT5 EA Bridge",broker:"XM MT5",bridge_mode:"EA push + on-demand candle requests",kv_configured:Boolean(env.MT5_DATA),bridge_token_configured:Boolean(env.MT5_BRIDGE_TOKEN),ai_provider:ai.provider,ai_configured:Boolean(ai.key),ai_model:ai.model,trading_enabled:false,note:"MT5 EA must be running in desktop MT5. This service analyzes data only; order execution is disabled."},200,origin);}
  if(url.pathname==="/api/ai-status"&&request.method==="GET"){const ai=aiConfig(env);return json({configured:Boolean(ai.key),provider:ai.provider,model:ai.model,modules:MODULES.length,test_endpoint:"/api/ai-test"},200,origin);}
  if(url.pathname==="/api/ai-test"&&request.method==="POST"){
@@ -96,10 +101,12 @@ export default {async fetch(request,env){
  if(url.pathname==="/api/mt5-next-request"&&request.method==="GET"){
   if(!auth(request,env))return json({ok:false,message:"Bridge token noto'g'ri yoki sozlanmagan."},401,origin);
   if(!env.MT5_DATA)return json({ok:false,message:"MT5_DATA KV binding sozlanmagan."},503,origin);
-  const pending=await env.MT5_DATA.get("mt5:pending");
-  if(!pending)return json({ok:true,request:null},200,origin);
-  await env.MT5_DATA.delete("mt5:pending");
-  return json({ok:true,request:JSON.parse(pending)},200,origin);
+  const pending=await env.MT5_DATA.list({prefix:"mt5:pending:",limit:1});
+  if(!pending.keys.length)return json({ok:true,request:null},200,origin);
+  const key=pending.keys[0].name;
+  const payload=await env.MT5_DATA.get(key);
+  if(payload)await env.MT5_DATA.delete(key);
+  return json({ok:true,request:payload?JSON.parse(payload):null},200,origin);
  }
  if(url.pathname==="/api/mt5-market-push"&&request.method==="POST"){
   if(!auth(request,env))return json({ok:false,message:"Bridge token noto'g'ri yoki sozlanmagan."},401,origin);
@@ -124,7 +131,7 @@ export default {async fetch(request,env){
   const tf=timeframe(body.timeframe),active=Array.isArray(body.active_modules)?body.active_modules.filter(x=>MODULES.includes(x)).slice(0,7):MODULES;
   if(!active.length)return json({ok:false,message:"Kamida bitta AI modulni yoqing."},400,origin);
   const id=crypto.randomUUID();
-  await env.MT5_DATA.put("mt5:pending",JSON.stringify({id,symbol,timeframe:tf}),{expirationTtl:45});
+  await env.MT5_DATA.put("mt5:pending:"+id,JSON.stringify({id,symbol,timeframe:tf}),{expirationTtl:45});
   let market=null;
   for(let i=0;i<18;i++){await sleep(1000);const raw=await env.MT5_DATA.get("mt5:market:"+id);if(raw){market=JSON.parse(raw);break;}}
   if(!market)return json({ok:false,bridge_connected:false,message:"MT5 EA javob bermadi. Desktop MT5 ochiq, Algo Trading yoqilgan va Worker URL ruxsat etilganini tekshiring."},504,origin);
@@ -138,7 +145,7 @@ export default {async fetch(request,env){
    let parsed;try{const raw=ai.answer.replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,"");parsed=JSON.parse(raw);}catch{return json({ok:false,message:"AI javobi JSON emas."},502,origin);}
    const results=Array.isArray(parsed.results)?parsed.results.filter(x=>active.includes(x.module)):[];
    return json({ok:results.length>0,symbol,description:snapshot.description,broker:"XM MT5",timeframe:tf,source:snapshot.source,latest_price:last.close,market_context:technical,ai_provider:ai.provider,ai_model:ai.model,available_modules:results.length,requested_modules:active.length,results,trading_enabled:false,note:"Tahlil yakunlandi. Brokerga order yuborilmaydi."},200,origin);
-  }catch{return json({ok:false,message:"OpenRouter AI xizmatiga ulanishda xato."},502,origin);}
+  }catch(error){return json({ok:false,message:String(error.message||error).slice(0,240)},502,origin);}
  }
  if(url.pathname==="/api/gold-ai-analyze"||url.pathname==="/api/market"||url.pathname==="/api/ai-analyze")return json({ok:false,message:"Universal XM MT5 uchun /api/mt5-symbols va /api/mt5-ai-analyze endpointlaridan foydalaning.",trading_enabled:false},410,origin);
  return json({ok:false,message:"Not found"},404,origin);
