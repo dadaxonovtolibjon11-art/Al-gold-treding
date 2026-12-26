@@ -10,6 +10,7 @@ class WorkerNewsCalendarIntegrityTests(unittest.TestCase):
         self.assertIn('env.TRADING_ECONOMICS_API_KEY', WORKER)
         self.assertIn('https://api.tradingeconomics.com/calendar/country/All/', WORKER)
         self.assertNotIn('TRADING_ECONOMICS_API_KEY=', WORKER)
+        self.assertIn('env.OpenRouter_ap_key', WORKER)
 
     def test_calendar_unavailable_fails_closed(self):
         self.assertIn('if(!calendar?.available)', WORKER)
