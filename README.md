@@ -34,3 +34,8 @@ Cloudflare Worker endi NVIDIA NIM yoki OpenRouter bilan ishlaydi. NVIDIA ishlati
 ## DEMO execution safety
 
 The separate `mt5/AL_GOLD_DEMO_Executor.mq5` source is a fail-closed DEMO-only executor prototype. It defaults to trading disabled and emergency STOP enabled, blocks non-DEMO accounts, requires an exact login/server allowlist, sizes from `OrderCalcProfit` with a 2% hard cap, and requires broker-side SL/TP. It is not considered production-ready until MetaEditor compilation and repeated XM DEMO forward tests pass. Real-account execution remains disabled.
+
+
+## Economic calendar / News AI
+
+Cloudflare Worker uses the Trading Economics economic-calendar API when `TRADING_ECONOMICS_API_KEY` is configured as a Worker Secret. The adapter filters medium/high-importance USD and United States events, caches valid responses briefly in `MT5_DATA`, and fails closed if the provider is missing or unavailable. High-importance USD events within 15 minutes before/after the event veto consensus. Setup instructions: `cloudflare/README.md`. The provider API may require a separate subscription; no API key is committed to this repository.
