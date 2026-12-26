@@ -100,6 +100,7 @@ export default {async fetch(request,env){
  if(url.pathname==="/health"&&request.method==="GET"){const ai=aiConfig(env);return json({ok:true,service:"AL GOLD AI · XM MT5 EA Bridge",broker:"XM MT5",bridge_mode:"EA push + on-demand candle requests",kv_configured:Boolean(env.MT5_DATA),bridge_token_configured:Boolean(env.MT5_BRIDGE_TOKEN),ai_provider:ai.provider,ai_configured:Boolean(ai.key),ai_model:ai.model,trading_enabled:false,note:"MT5 EA must be running in desktop MT5. This service analyzes data only; order execution is disabled."},200,origin);}
  if(url.pathname==="/api/ai-status"&&request.method==="GET"){const ai=aiConfig(env);return json({configured:Boolean(ai.key),provider:ai.provider,model:ai.model,modules:MODULES.length,test_endpoint:"/api/ai-test"},200,origin);}
  if(url.pathname==="/api/ai-test"&&request.method==="POST"){
+  if(!await rateLimit(request,env,"ai-test",6))return json({ok:false,message:"AI test rate limit yoki MT5_DATA KV sozlamasi mavjud emas."},429,origin);
   const cfg=aiConfig(env);if(!cfg.key)return json({ok:false,configured:false,message:"NVIDIA_API_KEY yoki OPENROUTER_API_KEY secret topilmadi."},503,origin);
   try{const result=await askAI(env,[{role:"system",content:"Reply exactly: AL GOLD AI AI connection OK."},{role:"user",content:"Connectivity test only; no trading advice."}],{max_tokens:32,temperature:0});
    return json({ok:true,configured:true,provider:result.provider,model:result.model,message:result.answer},200,origin);
@@ -138,6 +139,7 @@ export default {async fetch(request,env){
   const data=JSON.parse(raw);return json({...data,bridge_connected:true},200,origin);
  }
  if(url.pathname==="/api/mt5-ai-analyze"&&request.method==="POST"){
+  if(!await rateLimit(request,env,"analysis",6))return json({ok:false,message:"Tahlil so‘rovlari limiti yoki MT5_DATA KV sozlamasi mavjud emas."},429,origin);
   if(!aiConfig(env).key)return json({ok:false,message:"NVIDIA_API_KEY yoki OPENROUTER_API_KEY secret sozlanmagan."},503,origin);
   if(!env.MT5_DATA)return json({ok:false,bridge_connected:false,message:"Cloudflare KV binding MT5_DATA sozlanmagan."},503,origin);
   const body=await readBody(request);if(!body)return json({ok:false,message:"JSON so'rov noto'g'ri."},400,origin);
