@@ -2,6 +2,10 @@
 
 Telefon uchun XM MT5 hisoblarini boshqarish va barcha mavjud MT5 instrumentlarini tahlil qilish paneli. Binance/BTC savdosi ushbu loyihaning bir qismi emas.
 
+## AI provayderini sozlash
+
+Cloudflare Worker endi NVIDIA NIM yoki OpenRouter bilan ishlaydi. NVIDIA ishlatish uchun Worker Secret `NVIDIA_API_KEY` ni kiriting va Text variable `AI_PROVIDER=nvidia` qo‘ying. Standart model `meta/llama-3.3-70b-instruct`; kerak bo‘lsa `NVIDIA_MODEL` orqali almashtiriladi. OpenRouter uchun `OPENROUTER_API_KEY` va ixtiyoriy `OPENROUTER_MODEL` ishlatiladi. Kalitlarni GitHub yoki brauzerga joylamang.
+
 ## OpenRouter ulanishini sozlash
 
 1. Cloudflare Dashboard → Workers & Pages → mavjud Worker'ni oching.
