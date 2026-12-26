@@ -6,9 +6,13 @@ function cors(origin){return {"Access-Control-Allow-Origin":ALLOWED_ORIGINS.has(
 function json(data,status,origin){return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8",...cors(origin)}});}
 function auth(req,env){return Boolean(env.MT5_BRIDGE_TOKEN)&&req.headers.get("Authorization")==="Bearer "+env.MT5_BRIDGE_TOKEN;}
 async function readBody(req,maxBytes=1000000){
- const size=Number(req.headers.get("Content-Length")||0);
- if(size>maxBytes)return null;
- try{return await req.json();}catch{return null;}
+ const declared=Number(req.headers.get("Content-Length")||0);
+ if(declared>maxBytes)return null;
+ try{
+  const raw=await req.text();
+  if(new TextEncoder().encode(raw).length>maxBytes)return null;
+  return JSON.parse(raw);
+ }catch{return null;}
 }
 function timeframe(s){return TIMEFRAMES.includes(s)?s:null;}
 function sleep(ms){return new Promise(resolve=>setTimeout(resolve,ms));}
@@ -22,7 +26,7 @@ async function askAI(env,messages,options={}){
  if(!cfg.key)throw new Error("AI API key is not configured");
  const headers={"Authorization":"Bearer "+cfg.key,"Content-Type":"application/json"};
  if(cfg.provider==="OpenRouter"){headers["HTTP-Referer"]=APP;headers["X-Title"]="AL GOLD AI";}
- const response=await fetch(cfg.endpoint,{method:"POST",headers,signal:AbortSignal.timeout(45000),
+ const response=await fetch(cfg.endpoint,{method:"POST",headers,signal:AbortSignal.timeout(15000),
   body:JSON.stringify({model:options.model||cfg.model,messages,temperature:options.temperature??0.1,
    max_tokens:options.max_tokens??1200})});
  const data=await response.json().catch(()=>({}));
@@ -129,12 +133,12 @@ export default {async fetch(request,env){
   const symbol=typeof body.symbol==="string"?body.symbol.trim():"";
   if(!/^[A-Za-z0-9._#-]{1,32}$/.test(symbol))return json({ok:false,message:"MT5 symbol noto'g'ri yoki tanlanmagan."},400,origin);
   const tf=timeframe(body.timeframe||"15m");if(!tf)return json({ok:false,message:"timeframe noto‘g‘ri. Mavjud qiymatlar: 1m, 5m, 15m, 30m, 1h, 4h, 1d."},400,origin);
-  const active=Array.isArray(body.active_modules)?body.active_modules.filter(x=>MODULES.includes(x)).slice(0,7):MODULES;
+  const requested=Array.isArray(body.active_modules)?body.active_modules.filter(x=>MODULES.includes(x)).slice(0,7):MODULES;\n  const active=[...new Set([...requested,"Risk Guard AI"])];
   if(!active.length)return json({ok:false,message:"Kamida bitta AI modulni yoqing."},400,origin);
   const id=crypto.randomUUID();
   await env.MT5_DATA.put("mt5:pending:"+id,JSON.stringify({id,symbol,timeframe:tf}),{expirationTtl:45});
   let market=null;
-  for(let i=0;i<18;i++){await sleep(1000);const raw=await env.MT5_DATA.get("mt5:market:"+id);if(raw){market=JSON.parse(raw);break;}}
+  for(let i=0;i<12;i++){await sleep(1000);const raw=await env.MT5_DATA.get("mt5:market:"+id);if(raw){market=JSON.parse(raw);break;}}
   if(!market)return json({ok:false,bridge_connected:false,message:"MT5 EA javob bermadi. Desktop MT5 ochiq, Algo Trading yoqilgan va Worker URL ruxsat etilganini tekshiring."},504,origin);
   if(market.symbol!==symbol||market.timeframe!==tf||!Array.isArray(market.bars)||market.bars.length<200)return json({ok:false,message:"MT5 EA mos instrument/timeframe va 200–1500 ta yopilgan sham yuborishi kerak."},502,origin);
   const bars=market.bars.slice(-200).map(b=>({time:Number(b.time),open:Number(b.open),high:Number(b.high),low:Number(b.low),close:Number(b.close),volume:Number(b.volume||0)}));
@@ -142,7 +146,7 @@ export default {async fetch(request,env){
   const last=bars[bars.length-1],prev=bars[bars.length-2],technical=technicalContext(bars);
   const snapshot={symbol,description:market.description||"",broker:"XM MT5",timeframe:tf,source:"XM MT5 desktop terminal via EA",latest_price:last.close,latest_candle_change_percent:prev.close?Number(((last.close-prev.close)/prev.close*100).toFixed(4)):0,market_context:technical,bars,requested_modules:active};
   try{
-   const ai=await askAI(env,[{role:"system",content:"You are a cautious market analyst for an XM MT5 account. Analyze only the exact instrument and timeframe in the supplied MT5 snapshot. It may be forex, metals, energies, commodities, indices, shares, ETFs or crypto CFDs if present in that actual terminal. Never infer instrument type solely from its symbol; use description. Use the supplied deterministic market_context indicators, fair_value_gaps and order_blocks as calculated facts; do not recalculate or invent structures. Do not invent prices, indicators, fundamentals or news. No live news feed is supplied; say so. Return JSON with results array; each item has module, bias (bullish/bearish/neutral), confidence (0-100), analysis, invalidation, risk_note. If evidence is weak use neutral and low confidence. Analysis only: never claim to place orders."},{role:"user",content:"Analyze each requested module independently. Return valid JSON only. "+JSON.stringify(snapshot)}],{max_tokens:1800});
+   const ai=await askAI(env,[{role:"system",content:"You are a cautious market analyst for the exact MT5 instrument and timeframe supplied. It may be any instrument in the terminal; never assume gold from its symbol alone. Use supplied indicators and price-action structures as facts. Never invent prices, indicators, fundamentals or news. No live economic calendar/news feed is connected; News AI must explicitly report unavailable and must not guess. Return valid JSON only: {results:[{module,bias,confidence,analysis,invalidation,risk_note,risk_ok}]}. bias is bullish/bearish/neutral; confidence is 0-100. Each module must independently analyze its role. For Risk Guard AI, risk_ok must be true only when all supplied safety facts are known and no material red flag exists; if spread/session/news risk is unknown, set false. For other modules risk_ok may be null. Weak evidence means neutral and low confidence. This is analysis only; never claim to place orders."},{role:"user",content:"Analyze each requested module independently. Return valid JSON only. "+JSON.stringify(snapshot)}],{max_tokens:1800});
    let parsed;try{const raw=ai.answer.replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,"");parsed=JSON.parse(raw);}catch{return json({ok:false,message:"AI javobi JSON emas."},502,origin);}
    const results=Array.isArray(parsed.results)?parsed.results.filter(x=>active.includes(x.module)):[];
    return json({ok:results.length>0,symbol,description:snapshot.description,broker:"XM MT5",timeframe:tf,source:snapshot.source,latest_price:last.close,market_context:technical,ai_provider:ai.provider,ai_model:ai.model,available_modules:results.length,requested_modules:active.length,results,trading_enabled:false,note:"Tahlil yakunlandi. Brokerga order yuborilmaydi."},200,origin);
