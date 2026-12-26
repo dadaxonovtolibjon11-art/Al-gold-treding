@@ -6,6 +6,12 @@ on:
     branches: ["main", "feature/market-analysis-core"]
     paths:
       - "backend/**"
+      - "mt5/**"
+      - "README.md"
+      - "cloudflare-worker.js"
+      - "mt5/**"
+      - "README.md"
+      - "cloudflare-worker.js"
       - "cloudflare/**"
       - "worker.js"
       - "index.html"
