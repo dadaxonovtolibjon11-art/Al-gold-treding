@@ -11,7 +11,7 @@ input string InpWorkerURL = "https://YOUR-WORKER.workers.dev";
 input string InpBridgeToken = "PASTE_MT5_BRIDGE_TOKEN_HERE";
 input int    InpTimerSeconds = 2;
 input int    InpSymbolsRefreshSeconds = 60;
-input int    InpBarsToSend = 150;
+input int    InpBarsToSend = 300;
 input int    InpMaxSymbols = 3000;
 
 datetime g_last_symbols_push = 0;
@@ -201,11 +201,13 @@ bool SendRequestedMarket(const string request_json)
    }
    MqlRates rates[];
    ArraySetAsSeries(rates,false);
-   int copied=CopyRates(symbol,tf,0,InpBarsToSend,rates);
-   if(copied<50)
+   // Start at shift 1 so only fully closed candles are sent; shift 0 is still forming.
+   int safeBars=MathMax(200,MathMin(1500,InpBarsToSend));
+   int copied=CopyRates(symbol,tf,1,safeBars,rates);
+   if(copied<200)
    {
       Print("AL GOLD AI: not enough history for ",symbol," ",tf_name,
-            ". Bars received=",copied,". Open this chart once or download history.");
+            ". At least 200 closed bars are required for EMA200. Bars received=",copied,". Open this chart once or download history.");
       return false;
    }
    int digits=(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS);

@@ -7,7 +7,7 @@ This backend reads real bars and ticks from a MetaTrader 5 desktop terminal logg
 - Runs on Windows beside the desktop MT5 terminal. The official MetaTrader Python integration communicates with the terminal process.
 - GitHub Pages hosts only the website frontend; it cannot run this Python service.
 - Never put XM passwords, API tokens, or broker credentials in GitHub, HTML, browser storage, or chat.
-- No order execution endpoint exists. A BUY/SELL bias is not a trade instruction.
+- This Python service has no order execution endpoint. A BUY/SELL bias is not a trade instruction. The separate MQL5 DEMO executor is an isolated, fail-closed prototype and is not production-approved.
 - News AI returns unavailable until a trusted economic-calendar adapter is configured. It does not invent news.
 - Risk Guard is a safety veto/check, not a signal generator.
 - The seven modules are transparent technical rule engines, not seven external large language models.
@@ -63,3 +63,8 @@ Official reference: https://www.mql5.com/en/docs/python_metatrader5
 Start it with `3-START-PAPER-TRADER.bat`. Keep the Windows machine/VPS, MT5 desktop terminal and this process running. To run while the phone is off, this must be installed on an always-on Windows VPS; GitHub Pages and a Cloudflare Worker alone cannot host the MT5 terminal process. Configure Windows Task Scheduler to start MT5 and this launcher at user logon, and verify the demo terminal reconnects after reboot.
 
 **Strict boundary:** this worker never calls `mt5.order_send()`, never places demo or real broker orders, and is not evidence of profitability. It is a paper-trading soak test only. The SQLite results are simulated price-point/R multiples, not broker account P/L. Do not enable real trading from this script.
+
+
+## DEMO executor boundary
+
+See `../mt5/AL_GOLD_DEMO_Executor.mq5` and `../mt5/README_UZ.md`. The executor is disabled by default, refuses non-DEMO accounts, and must be compiled and tested in MetaEditor on the exact DEMO server before use. It does not receive AI signals from this Python service; its current test strategy is the documented closed-bar EMA9/21 + RSI + ATR rule. Do not enable it on a REAL account.

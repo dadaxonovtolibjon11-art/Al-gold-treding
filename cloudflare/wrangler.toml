@@ -1,4 +1,5 @@
 name = "gold-ai-trading-api"
-main = "worker.js"
+# Resolve the worker entrypoint from this config folder to the bridge API used by index.html.
+main = "../worker.js"
 compatibility_date = "2026-12-20"
 workers_dev = true

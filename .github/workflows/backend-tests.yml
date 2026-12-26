@@ -1,0 +1,72 @@
+name: AL GOLD backend tests
+# Validate analysis, MT5 safety source, dashboard JavaScript and Worker bundle.
+
+on:
+  push:
+    branches: ["main", "feature/market-analysis-core"]
+    paths:
+      - "backend/**"
+      - "mt5/**"
+      - "cloudflare/**"
+      - "cloudflare-worker.js"
+      - "worker.js"
+      - "index.html"
+      - "README.md"
+      - ".github/workflows/backend-tests.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - "mt5/**"
+      - "cloudflare/**"
+      - "cloudflare-worker.js"
+      - "worker.js"
+      - "index.html"
+      - "README.md"
+      - ".github/workflows/backend-tests.yml"
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install analysis test dependencies
+        run: python -m pip install --upgrade pip numpy pandas
+      - name: Run market-analysis and MT5 guardrail tests
+        working-directory: backend
+        run: python -m unittest discover -s tests -v
+
+  worker-bundle-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate Cloudflare Worker bundle without deploying
+        run: npx --yes wrangler@3.90.0 deploy --dry-run --config cloudflare/wrangler.toml
+
+  frontend-script-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check inline JavaScript in mobile dashboard
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const cp = require('node:child_process');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
+          if (!scripts.length) throw new Error('No inline scripts found in index.html');
+          scripts.forEach((match, i) => {
+            const file = `/tmp/al-gold-inline-${i}.js`;
+            fs.writeFileSync(file, match[1]);
+            cp.execFileSync(process.execPath, ['--check', file], {stdio: 'inherit'});
+          });
+          console.log(`Validated ${scripts.length} inline script(s).`);
+          NODE

@@ -12,6 +12,7 @@ from dotenv import load_dotenv
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 from ai_providers import run_free_ai_modules
+from market_analysis import analyze_price_action
 
 load_dotenv()
 app = Flask(__name__)
@@ -39,16 +40,17 @@ def mt5_ready():
 def get_market(symbol, timeframe, bars):
     if timeframe not in TIMEFRAMES:
         return None, "Unsupported timeframe"
-    if not 100 <= bars <= 1500:
-        return None, "bars must be between 100 and 1500"
+    if not 200 <= bars <= 1500:
+        return None, "bars must be between 200 and 1500 for a reliable EMA200 context"
     with LOCK:
         ok, error = mt5_ready()
         if not ok:
             return None, error
         if not mt5.symbol_select(symbol, True):
             return None, f"Symbol {symbol} not available in MT5 Market Watch"
-        rates = mt5.copy_rates_from_pos(symbol, TIMEFRAMES[timeframe], 0, bars)
-        if rates is None or len(rates) < 60:
+        # Exclude shift 0: it is the still-forming candle and can repaint signals.
+        rates = mt5.copy_rates_from_pos(symbol, TIMEFRAMES[timeframe], 1, bars)
+        if rates is None or len(rates) < 200:
             return None, f"Insufficient MT5 bars: {mt5.last_error()}"
         df = pd.DataFrame(rates)
         df["time"] = pd.to_datetime(df["time"], unit="s", utc=True)
@@ -192,7 +194,10 @@ def market():
         return denied
     symbol = request.args.get("symbol", os.getenv("MT5_SYMBOL", "XAUUSD"))
     timeframe = request.args.get("timeframe", os.getenv("MT5_TIMEFRAME", "M15")).upper()
-    bars = int(request.args.get("bars", os.getenv("MT5_BARS", "300")))
+    try:
+        bars = int(request.args.get("bars", os.getenv("MT5_BARS", "300")))
+    except (TypeError, ValueError):
+        return jsonify({"error": "bars must be an integer between 200 and 1500"}), 400
     df, error = get_market(symbol, timeframe, bars)
     if error:
         return jsonify({"error": error}), 503
@@ -244,8 +249,10 @@ def analyze():
         return jsonify({"error": error}), 503
     tick = mt5.symbol_info_tick(symbol)
     modules, consensus = analyze_modules(df, tick, active, symbol)
+    price_action = analyze_price_action(df)
     return jsonify({"symbol": symbol, "timeframe": timeframe, "source": "MT5 terminal feed",
         "last_bar_utc": df.iloc[-1]["time"].isoformat(), "modules": modules, "consensus": consensus,
+        "price_action_structures": price_action,
         "execution_enabled": False,
         "notice": "Tahlil order emas. Avtomatik va real order ijrosi ataylab o‘chirilgan."})
 

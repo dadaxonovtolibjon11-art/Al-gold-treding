@@ -8,12 +8,59 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: "1706feeea13b5e2a6c705ec8919728f7"
+      KV_NAMESPACE_TITLE: "AL_GOLD_MT5_DATA"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Deploy existing Cloudflare Worker
+
+      - name: Verify Cloudflare deployment credentials
+        shell: bash
+        run: |
+          if [ -z "${CLOUDFLARE_API_TOKEN}" ]; then
+            echo "::error::GitHub Actions Secret CLOUDFLARE_API_TOKEN is missing."
+            exit 1
+          fi
+
+      - name: Provision or reuse MT5_DATA KV namespace
+        id: kv
+        shell: bash
+        run: |
+          set -euo pipefail
+          api="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/storage/kv/namespaces"
+          headers=(-H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" -H "Content-Type: application/json")
+          listing="$(curl --fail-with-body -sS "${api}?page=1&per_page=100" "${headers[@]}")"
+          namespace_id="$(jq -r --arg title "${KV_NAMESPACE_TITLE}" '.result[]? | select(.title == $title) | .id' <<< "$listing" | head -n 1)"
+          if [ -z "$namespace_id" ]; then
+            created="$(curl --fail-with-body -sS -X POST "${api}" "${headers[@]}" --data "$(jq -n --arg title "${KV_NAMESPACE_TITLE}" '{title:$title}')")"
+            namespace_id="$(jq -r '.result.id // empty' <<< "$created")"
+          fi
+          if [ -z "$namespace_id" ]; then
+            echo "::error::Could not create or find KV namespace. Check Workers KV read/write permissions on CLOUDFLARE_API_TOKEN."
+            exit 1
+          fi
+          cp cloudflare/wrangler.toml .wrangler-deploy.toml
+          sed -i 's#main = "../worker.js"#main = "worker.js"#' .wrangler-deploy.toml
+          cat >> .wrangler-deploy.toml <<EOF
+          [[kv_namespaces]]
+          binding = "MT5_DATA"
+          id = "$namespace_id"
+          EOF
+          echo "namespace_id=$namespace_id" >> "$GITHUB_OUTPUT"
+          echo "MT5_DATA KV binding prepared."
+
+      - name: Deploy Worker with MT5_DATA binding
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: "1706feeea13b5e2a6c705ec8919728f7"
-          command: deploy --config cloudflare/wrangler.toml
+          command: deploy --config .wrangler-deploy.toml
+
+      - name: Report remaining runtime secret requirements
+        shell: bash
+        run: |
+          echo "Worker deployed with MT5_DATA KV binding."
+          echo "Ensure Cloudflare Worker secrets exist: MT5_BRIDGE_TOKEN, OPENROUTER_API_KEY (or legacy OpenRouter_ap_key), and TRADING_ECONOMICS_API_KEY."
+          echo "If TRADING_ECONOMICS_API_KEY is missing, News AI remains fail-closed and trading consensus stays blocked."

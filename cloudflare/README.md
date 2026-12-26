@@ -1,29 +1,68 @@
 # AL GOLD AI — Cloudflare Worker gateway
 
-This Worker is an HTTPS gateway for the GitHub Pages interface. It can call OpenRouter for text analysis, but it does **not** run MetaTrader 5 and does **not** place trades.
+Worker nomi: `gold-ai-trading-api` (Cloudflare Workers). Asosiy entrypoint `worker.js`; `cloudflare/wrangler.toml` shu faylga yo‘naltirilgan.
 
-## Deploy from a phone
+## Kerakli Cloudflare sozlamalari
 
-1. Sign in at https://dash.cloudflare.com/
-2. Open **Workers & Pages** and select the Worker named `al-gold-ai-gateway` (or create it).
-3. Open **Edit code** and replace the code with the complete contents of `worker.js`.
-4. Select **Deploy**.
-5. Open Worker **Settings → Variables and Secrets** and add:
-   - `OPENROUTER_API_KEY` — **Secret**, paste the OpenRouter key here. Never put it in GitHub or the website.
-   - `OPENROUTER_MODEL` — optional text variable; default is `openrouter/free`.
-   - Optional model overrides (plain text model IDs, not secrets): `OPENROUTER_MODEL_TREND`, `OPENROUTER_MODEL_SCALPING`, `OPENROUTER_MODEL_NEWS`, `OPENROUTER_MODEL_TECHNICAL`, `OPENROUTER_MODEL_PRICE_ACTION`, `OPENROUTER_MODEL_VOLATILITY`, `OPENROUTER_MODEL_RISK`.
-6. Save and deploy if Cloudflare asks.
+Cloudflare Dashboard → Workers & Pages → `gold-ai-trading-api` → Settings.
 
-Each module can use a different OpenRouter model ID. If no per-module override is set, it uses `OPENROUTER_MODEL`, then `openrouter/free`. Using paid models can consume credits; set an OpenRouter key limit and review usage before enabling them.
+**1. KV binding**
 
-## Test
+- `Deploy AL GOLD AI Worker` GitHub Actions workflow endi `AL_GOLD_MT5_DATA` namespace'ini topadi yoki yaratadi va deploy konfiguratsiyasiga `MT5_DATA` binding sifatida ulaydi.
+- Cloudflare API tokenida Workers Scripts Edit hamda Workers KV Storage Read/Edit ruxsatlari bo‘lishi kerak.
+- Qo‘lda sozlasangiz: Storage & databases → KV namespace yarating, so‘ng Worker → Settings → Bindings → KV namespace, variable `MT5_DATA`.
 
-Open `https://YOUR-WORKER-NAME.YOUR-SUBDOMAIN.workers.dev/api/health`.
+**2. Secrets**
 
-Expected: `ai_configured: true` after the secret is saved; `bridge_connected: false` until a separate MT5 bridge is configured; `execution_enabled: false`. The response also lists the model assigned to each analysis module.
+Settings → Variables and Secrets bo‘limida quyidagilarni Secret sifatida qo‘shing:
 
-## MT5 bridge
+- `NVIDIA_API_KEY` — NVIDIA NIM kaliti (agar NVIDIA tanlansa).
+- `OPENROUTER_API_KEY` — OpenRouter kaliti (muqobil provayder). Worker eski `OpenRouter_ap_key` nomini ham vaqtincha taniydi; yangi sozlashda `OPENROUTER_API_KEY` nomidan foydalaning.
+- `MT5_BRIDGE_TOKEN` — o‘zingiz yaratgan uzun tasodifiy token; aynan shu token MT5 EA inputiga ham kiritiladi.
 
-The Worker only forwards market-data GET requests to a separate authenticated HTTPS MT5 bridge. A Windows computer or Windows VPS with the XM MT5 desktop terminal is required for the Python MetaTrader integration. GitHub Pages and a Cloudflare Worker cannot run that terminal.
+Ixtiyoriy text variable:
 
-Do not expose broker passwords, API tokens, or bridge credentials in browser JavaScript, GitHub files, or chat. This Worker has no order endpoint and cannot place demo or real broker trades.
+- `AI_PROVIDER` — `nvidia` yoki `openrouter`; NVIDIA kaliti mavjud bo‘lib OpenRouter kaliti bo‘lmasa, NVIDIA avtomatik tanlanadi.
+- `NVIDIA_MODEL` — standart: `meta/llama-3.3-70b-instruct`.
+- `OPENROUTER_MODEL` — OpenRouter standart modeli: `openai/gpt-4o-mini`.
+
+NVIDIA `qwen/qwen2.5-coder-32b-instruct` modeli kod yozish vazifalari uchun; bozor tahlilida asosiy model sifatida Llama 3.3 70B tanlangan.
+
+
+**3. Iqtisodiy kalendar (News AI)**
+
+- `TRADING_ECONOMICS_API_KEY` — Trading Economics API kalitini Secret sifatida kiriting. Worker rasmiy API kalendar endpointidan USD va AQShning muhim iqtisodiy voqealarini oladi.
+- Kalit bo‘lmasa, API xato qaytarsa yoki ma’lumot yaroqsiz bo‘lsa, News AI ishlamaydi va Risk Guard tasdiqni bloklaydi.
+- Yuqori ahamiyatli USD voqeasi atrofidagi ±15 daqiqada konsensus majburiy ravishda bloklanadi.
+- API alohida obuna/kalit talab qilishi mumkin. Kalitni kodga yoki GitHub’ga joylamang.
+
+Kalitlar va tokenlarni GitHub kodi, HTML, telefon brauzeri yoki chatga yozmang.
+
+## Deploy va tekshirish
+
+- GitHub Actions → `Deploy AL GOLD AI Worker` workflow → Run workflow. Deploy qilishda `feature/market-analysis-core` branchini tanlang.
+- Workflow uchun GitHub Actions Secret `CLOUDFLARE_API_TOKEN` kerak. Deploy workflow `MT5_DATA` KV namespace'ini avtomatik tayyorlaydi.
+- Yoki Cloudflare Dashboard orqali ayni branchdagi `worker.js` kodini qo‘lda deploy qiling.
+- Worker URL: `https://gold-ai-trading-api.<your-subdomain>.workers.dev`.
+- `/health` endpointida `kv_configured: true`, `bridge_token_configured: true`, `ai_configured: true`, `calendar_configured: true` bo‘lishi kerak. Bu hali MT5 EA ulanganini anglatmaydi.
+
+## XM MT5 read-only bridge
+
+1. Windows kompyuter yoki Windows VPS'da XM MT5 desktop terminalini ochib DEMO hisobga kiring.
+2. `mt5/AL_GOLD_AI_Bridge.mq5` faylini MetaEditor'da ochib compile qiling.
+3. EA inputlarida `InpWorkerURL` ga Worker URL, `InpBridgeToken` ga `MT5_BRIDGE_TOKEN` qiymatini kiriting.
+4. MT5 → Tools → Options → Expert Advisors → Allow WebRequest for listed URL bo‘limiga Worker HTTPS URL'ni qo‘shing.
+5. EA'ni chartga qo‘ying, Algo Trading'ni yoqing. EA faqat instrument ro‘yxati va yopilgan shamlarni yuboradi; order ochmaydi, o‘zgartirmaydi yoki yopmaydi.
+6. Telefonda GitHub Pages panelini ochib Worker URL'ni saqlang, instrumentlarni yangilang va AI tahlilini DEMO ma'lumotlari bilan tekshiring.
+
+**Muhim:** XM MT5 Android ilovasi Expert Advisor ishga tushirmaydi. Telefon panel sifatida ishlaydi; EA uchun Windows desktop yoki Windows VPS kerak. GitHub Pages/Cloudflare Worker MT5 terminalini o‘zi ishga tushira olmaydi.
+
+## API
+
+- `GET /health` — Worker, KV binding va secret konfiguratsiyasi.
+- `GET /api/mt5-symbols` — EA yuborgan instrumentlar ro‘yxati.
+- `POST /api/mt5-ai-analyze` — MT5'dan kelgan yopilgan shamlar asosida AI tahlili; deterministik EMA/RSI/ATR, FVG va Order Block konteksti qaytariladi.
+- `GET /api/economic-calendar` — Trading Economics'dan USD/AQSh iqtisodiy voqealari; KV cache va yangilik xavfi holati.
+- `POST /api/ai-test` va `GET /api/ai-status` — OpenRouter ulanishini tekshirish.
+
+**Xavfsizlik chegarasi:** hozirgi Worker brokerga order yubormaydi. DEMO/REAL tanlovi faqat interfeys profili; real savdo ijrosi yoqilmagan. AI tahlili foyda kafolati yoki savdo buyrug‘i emas.
