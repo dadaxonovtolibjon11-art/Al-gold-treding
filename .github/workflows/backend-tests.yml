@@ -61,7 +61,7 @@ jobs:
           const fs = require('node:fs');
           const cp = require('node:child_process');
           const html = fs.readFileSync('index.html', 'utf8');
-          const scripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+          const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
           if (!scripts.length) throw new Error('No inline scripts found in index.html');
           scripts.forEach((match, i) => {
             const file = `/tmp/al-gold-inline-${i}.js`;
