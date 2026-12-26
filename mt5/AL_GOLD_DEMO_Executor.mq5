@@ -116,7 +116,7 @@ int VolumeDigits(double step)
 bool SizeVolume(ENUM_ORDER_TYPE type,double entry,double stop,double &volume)
 {
    double equity=AccountInfoDouble(ACCOUNT_EQUITY);
-   double riskCash=equity*InpRiskPercent/100.0;
+   double riskCash=equity*InpRiskPercent/100.0*0.90; // reserve 10% for costs/slippage
    double oneLotProfit=0.0;
    if(!OrderCalcProfit(type,_Symbol,1.0,entry,stop,oneLotProfit)) return false;
    double lossPerLot=MathAbs(oneLotProfit);
@@ -211,8 +211,8 @@ void EvaluateClosedBar()
    trade.SetDeviationInPoints(InpDeviationPoints);
    trade.SetTypeFillingBySymbol(_Symbol);
    bool sent=buySignal
-      ? trade.Buy(volume,_Symbol,0.0,sl,tp,"AL GOLD DEMO 2R")
-      : trade.Sell(volume,_Symbol,0.0,sl,tp,"AL GOLD DEMO 2R");
+      ? trade.Buy(volume,_Symbol,entry,sl,tp,"AL GOLD DEMO 2R")
+      : trade.Sell(volume,_Symbol,entry,sl,tp,"AL GOLD DEMO 2R");
 
    uint code=trade.ResultRetcode();
    if(!sent || (code!=TRADE_RETCODE_DONE && code!=TRADE_RETCODE_PLACED && code!=TRADE_RETCODE_DONE_PARTIAL))
