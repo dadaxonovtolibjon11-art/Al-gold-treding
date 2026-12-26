@@ -3,8 +3,19 @@ const MODULES=["Trend AI","Scalping AI","News AI","Technical AI","Price Action A
 const TIMEFRAMES=["1m","5m","15m","30m","1h","4h","1d"];
 const APP="https://dadaxonovtolibjon11-art.github.io/Al-gold-treding/";
 function cors(origin){return {"Access-Control-Allow-Origin":ALLOWED_ORIGINS.has(origin)?origin:"https://dadaxonovtolibjon11-art.github.io","Access-Control-Allow-Methods":"GET,POST,OPTIONS","Access-Control-Allow-Headers":"Content-Type,Authorization","Access-Control-Max-Age":"86400","Vary":"Origin"};}
-function json(data,status,origin){return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8",...cors(origin)}});}
+function json(data,status,origin){return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff",...cors(origin)}});}
 function auth(req,env){return Boolean(env.MT5_BRIDGE_TOKEN)&&req.headers.get("Authorization")==="Bearer "+env.MT5_BRIDGE_TOKEN;}
+async function rateLimit(req,env,scope,limit=6){
+ if(!env.MT5_DATA)return false;
+ const ip=req.headers.get("CF-Connecting-IP")||"unknown";
+ const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ip));
+ const hash=Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,"0")).join("").slice(0,24);
+ const minute=Math.floor(Date.now()/60000),key="rate:"+scope+":"+hash+":"+minute;
+ const count=Number(await env.MT5_DATA.get(key)||"0");
+ if(count>=limit)return false;
+ await env.MT5_DATA.put(key,String(count+1),{expirationTtl:120});
+ return true;
+}
 async function readBody(req,maxBytes=1000000){
  const declared=Number(req.headers.get("Content-Length")||0);
  if(declared>maxBytes)return null;
