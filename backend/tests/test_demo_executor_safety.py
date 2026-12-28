@@ -24,6 +24,16 @@ class DemoExecutorSafetyTests(unittest.TestCase):
         self.assertIn("trade.Buy(volume,_Symbol,entry,sl,tp", SOURCE)
         self.assertIn("trade.Sell(volume,_Symbol,entry,sl,tp", SOURCE)
 
+    def test_entries_require_fresh_one_shot_consensus(self):
+        self.assertIn("ConsumeConsensusAuthorization(buySignal)", SOURCE)
+        self.assertIn("FILE_COMMON", SOURCE)
+        self.assertIn('fields[3]!="BUY_BIAS"', SOURCE)
+        self.assertIn('fields[3]!="SELL_BIAS"', SOURCE)
+        self.assertIn('fields[5]!="PASS"', SOURCE)
+        self.assertIn('fields[6]!="CLEAR"', SOURCE)
+        self.assertIn("FileDelete(fileName,FILE_COMMON)", SOURCE)
+        self.assertIn("now-stamp>InpConsensusMaxAgeSeconds", SOURCE)
+
     def test_volume_is_rounded_down(self):
         self.assertIn("MathFloor((raw+1e-10)/step)*step", SOURCE)
         self.assertIn("sized<vmin", SOURCE)
