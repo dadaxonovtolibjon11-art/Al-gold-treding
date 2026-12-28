@@ -5,6 +5,7 @@ const APP="https://dadaxonovtolibjon11-art.github.io/Al-gold-treding/";
 function cors(origin){return {"Access-Control-Allow-Origin":ALLOWED_ORIGINS.has(origin)?origin:"https://dadaxonovtolibjon11-art.github.io","Access-Control-Allow-Methods":"GET,POST,OPTIONS","Access-Control-Allow-Headers":"Content-Type,Authorization","Access-Control-Max-Age":"86400","Vary":"Origin"};}
 function json(data,status,origin){return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff",...cors(origin)}});}
 function auth(req,env){return Boolean(env.MT5_BRIDGE_TOKEN)&&req.headers.get("Authorization")==="Bearer "+env.MT5_BRIDGE_TOKEN;}
+function appAuth(req,env){return Boolean(env.APP_ACCESS_TOKEN)&&req.headers.get("Authorization")==="Bearer "+env.APP_ACCESS_TOKEN;}
 async function rateLimit(req,env,scope,limit=6){
  if(!env.MT5_DATA)return false;
  const ip=req.headers.get("CF-Connecting-IP")||"unknown";
@@ -126,13 +127,16 @@ export default {async fetch(request,env){
  if(origin&&!ALLOWED_ORIGINS.has(origin))return json({ok:false,message:"Origin ruxsat etilmagan."},403,origin);
  if(url.pathname==="/health"&&request.method==="GET"){const ai=aiConfig(env);return json({ok:true,service:"AL GOLD AI · XM MT5 EA Bridge",broker:"XM MT5",bridge_mode:"EA push + on-demand candle requests",kv_configured:Boolean(env.MT5_DATA),bridge_token_configured:Boolean(env.MT5_BRIDGE_TOKEN),ai_provider:ai.provider,ai_configured:Boolean(ai.key),ai_model:ai.model,calendar_provider:"Trading Economics",calendar_configured:Boolean(env.TRADING_ECONOMICS_API_KEY),trading_enabled:false,note:"MT5 EA must be running in desktop MT5. This service analyzes data only; order execution is disabled."},200,origin);}
  if(url.pathname==="/api/economic-calendar"&&request.method==="GET"){
+  if(!appAuth(request,env))return json({ok:false,message:"Ilova API tokeni noto‘g‘ri yoki sozlanmagan."},401,origin);
   if(!env.MT5_DATA)return json({ok:false,available:false,message:"Cloudflare KV binding MT5_DATA sozlanmagan; calendar request xavfsizlik uchun rad etildi."},503,origin);
   if(!await rateLimit(request,env,"calendar",20))return json({ok:false,message:"Calendar rate limit oshib ketdi."},429,origin);
   const calendar=await economicCalendar(env);
   return json({ok:calendar.available,...calendar,news_risk:newsRisk(calendar)},calendar.available?200:503,origin);
  }
- if(url.pathname==="/api/ai-status"&&request.method==="GET"){const ai=aiConfig(env);return json({configured:Boolean(ai.key),provider:ai.provider,model:ai.model,modules:MODULES.length,calendar_provider:"Trading Economics",calendar_configured:Boolean(env.TRADING_ECONOMICS_API_KEY),calendar_endpoint:"/api/economic-calendar",test_endpoint:"/api/ai-test"},200,origin);}
+ if(url.pathname==="/api/ai-status"&&request.method==="GET"){
+  if(!appAuth(request,env))return json({ok:false,message:"Ilova API tokeni noto‘g‘ri yoki sozlanmagan."},401,origin);const ai=aiConfig(env);return json({configured:Boolean(ai.key),provider:ai.provider,model:ai.model,modules:MODULES.length,calendar_provider:"Trading Economics",calendar_configured:Boolean(env.TRADING_ECONOMICS_API_KEY),calendar_endpoint:"/api/economic-calendar",test_endpoint:"/api/ai-test"},200,origin);}
  if(url.pathname==="/api/ai-test"&&request.method==="POST"){
+  if(!appAuth(request,env))return json({ok:false,message:"Ilova API tokeni noto‘g‘ri yoki sozlanmagan."},401,origin);
   if(!await rateLimit(request,env,"ai-test",6))return json({ok:false,message:"AI test rate limit yoki MT5_DATA KV sozlamasi mavjud emas."},429,origin);
   const cfg=aiConfig(env);if(!cfg.key)return json({ok:false,configured:false,message:"NVIDIA_API_KEY yoki OPENROUTER_API_KEY secret topilmadi."},503,origin);
   try{const result=await askAI(env,[{role:"system",content:"Reply exactly: AL GOLD AI AI connection OK."},{role:"user",content:"Connectivity test only; no trading advice."}],{max_tokens:32,temperature:0});
@@ -166,12 +170,14 @@ export default {async fetch(request,env){
   return json({ok:true,received_bars:body.bars.length},200,origin);
  }
  if(url.pathname==="/api/mt5-symbols"&&request.method==="GET"){
+  if(!appAuth(request,env))return json({ok:false,message:"Ilova API tokeni noto‘g‘ri yoki sozlanmagan."},401,origin);
   if(!env.MT5_DATA)return json({ok:false,bridge_connected:false,symbols:[],message:"Cloudflare KV binding MT5_DATA sozlanmagan."},503,origin);
   const raw=await env.MT5_DATA.get("mt5:symbols");
   if(!raw)return json({ok:false,bridge_connected:false,symbols:[],message:"MT5 EA hali instrumentlar ro'yxatini yubormadi."},503,origin);
   const data=JSON.parse(raw);return json({...data,bridge_connected:true},200,origin);
  }
  if(url.pathname==="/api/mt5-ai-analyze"&&request.method==="POST"){
+  if(!appAuth(request,env))return json({ok:false,message:"Ilova API tokeni noto‘g‘ri yoki sozlanmagan."},401,origin);
   if(!await rateLimit(request,env,"analysis",6))return json({ok:false,message:"Tahlil so‘rovlari limiti yoki MT5_DATA KV sozlamasi mavjud emas."},429,origin);
   if(!aiConfig(env).key)return json({ok:false,message:"NVIDIA_API_KEY yoki OPENROUTER_API_KEY secret sozlanmagan."},503,origin);
   if(!env.MT5_DATA)return json({ok:false,bridge_connected:false,message:"Cloudflare KV binding MT5_DATA sozlanmagan."},503,origin);
