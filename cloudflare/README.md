@@ -37,7 +37,7 @@ NVIDIA `qwen/qwen2.5-coder-32b-instruct` modeli kod yozish vazifalari uchun; boz
 - Yuqori ahamiyatli USD voqeasi atrofidagi ±15 daqiqada konsensus majburiy ravishda bloklanadi.
 - API alohida obuna/kalit talab qilishi mumkin. Kalitni kodga yoki GitHub’ga joylamang.
 
-Kalitlar va tokenlarni GitHub kodi, HTML yoki chatga yozmang. Dashboard ichidagi API token maydoniga faqat `APP_ACCESS_TOKEN` qiymatini kiriting; u shu brauzerning local storage qismida saqlanadi. MT5 bridge tokenini dashboardga kiritmang.
+Kalitlar va tokenlarni GitHub kodi, HTML yoki chatga yozmang. Dashboard ichidagi API token maydoniga faqat `APP_ACCESS_TOKEN` qiymatini kiriting; u faqat joriy brauzer seansida saqlanadi. MT5 bridge tokenini dashboardga kiritmang.
 
 ## Deploy va tekshirish
 
