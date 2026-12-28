@@ -1,29 +1,33 @@
-# AL GOLD AI — Cloudflare Worker gateway
+# AL GOLD AI — Cloudflare Worker
 
-This Worker is an HTTPS gateway for the GitHub Pages interface. It can call OpenRouter for text analysis, but it does **not** run MetaTrader 5 and does **not** place trades.
+This repository deploys the production API from the root `worker.js` file using `.github/workflows/deploy-cloudflare.yml` and `cloudflare/wrangler.toml`.
 
-## Deploy from a phone
+## Required Worker configuration
 
-1. Sign in at https://dash.cloudflare.com/
-2. Open **Workers & Pages** and select the Worker named `al-gold-ai-gateway` (or create it).
-3. Open **Edit code** and replace the code with the complete contents of `worker.js`.
-4. Select **Deploy**.
-5. Open Worker **Settings → Variables and Secrets** and add:
-   - `OPENROUTER_API_KEY` — **Secret**, paste the OpenRouter key here. Never put it in GitHub or the website.
-   - `OPENROUTER_MODEL` — optional text variable; default is `openrouter/free`.
-   - Optional model overrides (plain text model IDs, not secrets): `OPENROUTER_MODEL_TREND`, `OPENROUTER_MODEL_SCALPING`, `OPENROUTER_MODEL_NEWS`, `OPENROUTER_MODEL_TECHNICAL`, `OPENROUTER_MODEL_PRICE_ACTION`, `OPENROUTER_MODEL_VOLATILITY`, `OPENROUTER_MODEL_RISK`.
-6. Save and deploy if Cloudflare asks.
+In Cloudflare → Workers & Pages → `gold-ai-trading-api` → Settings:
 
-Each module can use a different OpenRouter model ID. If no per-module override is set, it uses `OPENROUTER_MODEL`, then `openrouter/free`. Using paid models can consume credits; set an OpenRouter key limit and review usage before enabling them.
+1. Add a Workers KV namespace binding named `MT5_DATA`.
+2. Add Secret `MT5_BRIDGE_TOKEN` (use the same private value in the MT5 EA input).
+3. Add Secret `OPENROUTER_API_KEY`.
+4. Optional text variable: `OPENROUTER_MODEL` (default `openai/gpt-4o-mini`).
+5. Redeploy the Worker after changing bindings or secrets.
 
-## Test
+The GitHub Actions deployment requires repository secret `CLOUDFLARE_API_TOKEN`. Never put API keys, bridge tokens, or broker credentials in source files, GitHub Pages, or chat.
 
-Open `https://YOUR-WORKER-NAME.YOUR-SUBDOMAIN.workers.dev/api/health`.
+## Health and AI checks
 
-Expected: `ai_configured: true` after the secret is saved; `bridge_connected: false` until a separate MT5 bridge is configured; `execution_enabled: false`. The response also lists the model assigned to each analysis module.
+- `GET /health` — Worker health plus KV, token, AI-secret presence and whether a recent MT5 symbol heartbeat was received. Presence does not prove that the AI key is valid.
+- `GET /api/ai-status` — reports whether the OpenRouter secret is present.
+- `POST /api/ai-test` — makes a small real OpenRouter connectivity test. KV is required so this endpoint can enforce rate limits.
+- `GET /api/mt5-symbols` — reads the latest instrument list pushed by the MT5 EA.
+- `POST /api/mt5-ai-analyze` — requests closed-candle data from the EA and returns AI analysis only.
 
 ## MT5 bridge
 
-The Worker only forwards market-data GET requests to a separate authenticated HTTPS MT5 bridge. A Windows computer or Windows VPS with the XM MT5 desktop terminal is required for the Python MetaTrader integration. GitHub Pages and a Cloudflare Worker cannot run that terminal.
+The MT5 Expert Advisor is `mt5/AL_GOLD_AI_Bridge.mq5`. It is read-only: it sends symbol metadata and requested closed candles to the Worker. It does not place, modify, or close orders. Run it in desktop MT5 or a Windows VPS; the MT5 Android app cannot run Expert Advisors.
 
-Do not expose broker passwords, API tokens, or bridge credentials in browser JavaScript, GitHub files, or chat. This Worker has no order endpoint and cannot place demo or real broker trades.
+In MT5, add the exact Worker HTTPS origin to Tools → Options → Expert Advisors → Allow WebRequest, then set `InpWorkerURL` and `InpBridgeToken` in the EA inputs.
+
+## Safety status
+
+The current Worker has no broker order endpoint. DEMO/REAL profile selection in the website is not a broker login and does not execute trades. REAL order execution remains disabled. Do not treat an AI analysis as a trade instruction; verify risk and execution separately.
