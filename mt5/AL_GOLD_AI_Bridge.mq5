@@ -4,7 +4,7 @@
 //| This EA DOES NOT place, modify or close trading orders.           |
 //+------------------------------------------------------------------+
 #property strict
-#property version   "1.00"
+#property version   "1.01"
 #property description "Read-only market data bridge for AL GOLD AI"
 
 input string InpWorkerURL = "https://YOUR-WORKER.workers.dev";
@@ -50,16 +50,17 @@ string TfName(const ENUM_TIMEFRAMES tf)
    return "";
 }
 
-ENUM_TIMEFRAMES ParseTf(const string tf)
+bool ParseTf(const string tf,ENUM_TIMEFRAMES &result)
 {
-   if(tf=="1m") return PERIOD_M1;
-   if(tf=="5m") return PERIOD_M5;
-   if(tf=="15m") return PERIOD_M15;
-   if(tf=="30m") return PERIOD_M30;
-   if(tf=="1h") return PERIOD_H1;
-   if(tf=="4h") return PERIOD_H4;
-   if(tf=="1d") return PERIOD_D1;
-   return PERIOD_M15;
+   if(tf=="1m") result=PERIOD_M1;
+   else if(tf=="5m") result=PERIOD_M5;
+   else if(tf=="15m") result=PERIOD_M15;
+   else if(tf=="30m") result=PERIOD_M30;
+   else if(tf=="1h") result=PERIOD_H1;
+   else if(tf=="4h") result=PERIOD_H4;
+   else if(tf=="1d") result=PERIOD_D1;
+   else return false;
+   return true;
 }
 
 string JsonString(const string json,const string key)
@@ -193,7 +194,12 @@ bool SendRequestedMarket(const string request_json)
       Print("AL GOLD AI: invalid market request received: ",request_json);
       return false;
    }
-   ENUM_TIMEFRAMES tf=ParseTf(tf_name);
+   ENUM_TIMEFRAMES tf;
+   if(!ParseTf(tf_name,tf))
+   {
+      Print("AL GOLD AI: unsupported timeframe: ",tf_name);
+      return false;
+   }
    if(!SymbolSelect(symbol,true))
    {
       Print("AL GOLD AI: symbol not available in this MT5 terminal: ",symbol);
@@ -201,7 +207,8 @@ bool SendRequestedMarket(const string request_json)
    }
    MqlRates rates[];
    ArraySetAsSeries(rates,false);
-   int copied=CopyRates(symbol,tf,0,InpBarsToSend,rates);
+   // Shift 1 excludes the still-forming candle so AI signals do not repaint intrabar.
+   int copied=CopyRates(symbol,tf,1,InpBarsToSend,rates);
    if(copied<50)
    {
       Print("AL GOLD AI: not enough history for ",symbol," ",tf_name,
