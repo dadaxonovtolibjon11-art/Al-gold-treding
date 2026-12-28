@@ -131,7 +131,7 @@ void EvaluateClosedBar(){
   Print("AL GOLD order rejected. Retcode=",code," ",trade.ResultRetcodeDescription());
 }
 int OnInit(){
- if(InpRiskPercent<=0||InpRiskPercent>2.0||InpDailyLossLimitPercent<=0||InpDailyLossLimitPercent>2.0||InpMaxSpreadPoints<=0||InpStopAtrMultiple<=0||InpRewardRisk<1.0||InpExpectedLogin<=0||StringLen(InpExpectedServer)<3)return INIT_PARAMETERS_INCORRECT;
+ if(InpRiskPercent<=0||InpRiskPercent>2.0||InpDailyLossLimitPercent<=0||InpDailyLossLimitPercent>2.0||InpMaxSpreadPoints<=0||InpStopAtrMultiple<=0||InpRewardRisk<1.0||InpExpectedLogin<=0||StringLen(InpExpectedServer)<3||InpConsensusMaxAgeSeconds<1||InpConsensusMaxAgeSeconds>90)return INIT_PARAMETERS_INCORRECT;
  hFast=iMA(_Symbol,InpTimeframe,9,0,MODE_EMA,PRICE_CLOSE); hSlow=iMA(_Symbol,InpTimeframe,21,0,MODE_EMA,PRICE_CLOSE);
  hRsi=iRSI(_Symbol,InpTimeframe,14,PRICE_CLOSE); hAtr=iATR(_Symbol,InpTimeframe,14);
  if(hFast==INVALID_HANDLE||hSlow==INVALID_HANDLE||hRsi==INVALID_HANDLE||hAtr==INVALID_HANDLE)return INIT_FAILED;
