@@ -59,6 +59,11 @@ class MT5GuardrailSourceTests(unittest.TestCase):
         self.assertIn("InpDailyLossLimitPercent>2.0 ||", EXECUTOR)
         self.assertNotIn("InpDailyLossLimitPercent>10.0", EXECUTOR)
 
+    def test_worker_rejects_unapproved_browser_origins(self):
+        self.assertIn("if(origin&&!ALLOWED_ORIGINS.has(origin))", WORKER)
+        self.assertIn("Origin ruxsat etilmagan.", WORKER)
+        self.assertIn("if(ALLOWED_ORIGINS.has(origin))headers[\"Access-Control-Allow-Origin\"]", WORKER)
+
     def test_worker_rate_limits_ai_and_disables_caching(self):
         self.assertIn("async function rateLimit", WORKER)
         self.assertIn('rateLimit(request,env,"analysis",6)', WORKER)
