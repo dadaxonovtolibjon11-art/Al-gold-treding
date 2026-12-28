@@ -2,7 +2,7 @@ name: AL GOLD DEMO executor source checks
 
 on:
   push:
-    branches: ["integration/demo-executor-source"]
+    branches: ["integration/demo-executor-v2"]
     paths:
       - "mt5/**"
       - "backend/tests/**"
