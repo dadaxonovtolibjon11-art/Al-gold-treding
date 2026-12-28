@@ -51,7 +51,7 @@ EA MT5 terminali brokerdan ko'ra oladigan instrument nomlarini `SymbolsTotal(fal
 
 - MT5 Android ilovasi Expert Advisor ishlatmaydi. Doimiy ishlash uchun Windows kompyuter yoki MT5 o'rnatilgan VPS kerak.
 - Kompyuter/VPS o'chsa yoki MT5 uzilsa, bridge ham ma'lumot yubormaydi.
-- EA faqat ma'lumot uzatadi. Savdo ijrosi, demo orderlar va avtomatik savdo bu versiyada yoqilmagan.
+- `AL_GOLD_AI_Bridge.mq5` faqat ma'lumot uzatadi va order ochmaydi. Alohida DEMO executor prototipi mavjud, lekin MetaEditor kompilyatsiyasi va XM DEMO forward-test tugamaguncha undan foydalanmang.
 - Real savdoni yoqishdan oldin alohida xavfsizlik tekshiruvlari va demo sinovlar talab qilinadi.
 - Broker parolini EA inputiga, Worker secret'ga yoki GitHub'ga kiritmang. MT5 terminalining o'zida login qilingan bo'lishi kifoya.
 
@@ -67,6 +67,6 @@ EA MT5 terminali brokerdan ko'ra oladigan instrument nomlarini `SymbolsTotal(fal
 4. Dastlab `InpTradingEnabled=false` va `InpEmergencyStop=true` holatida ulab, Journal loglarini tekshiring.
 5. Faqat alohida nazoratli DEMO sinovida `InpTradingEnabled=true` va `InpEmergencyStop=false` qiling.
 
-EA 2% dan yuqori riskni qabul qilmaydi; lotni broker `OrderCalcProfit` hisobidan chiqaradi, broker minimal loti riskdan oshsa orderni bloklaydi. Har bir orderda broker-side SL va 2R TP bo‘lishi shart. Bitta symbol/magic pozitsiya, spread cheklovi, 4% kunlik equity drawdown to‘sig‘i, free-margin buferi va yopilgan sham signali ishlatiladi. STOP inputi yoqilganida yangi orderlar bloklanadi. Jonli kalendar ulanmagani sababli `InpManualNewsClearConfirmed` ham sukut bo‘yicha `false`; yangiliklar xavfsizligi qo‘lda tasdiqlanmaguncha order ochilmaydi.
+EA 2% dan yuqori riskni qabul qilmaydi; lotni broker `OrderCalcProfit` hisobidan chiqaradi, broker minimal loti riskdan oshsa orderni bloklaydi. Har bir orderda broker-side SL va 2R TP bo‘lishi shart. Bitta symbol/magic pozitsiya, spread cheklovi, 2% kunlik equity drawdown to‘sig‘i, free-margin buferi va yopilgan sham signali ishlatiladi. STOP inputi yoqilganida yangi orderlar bloklanadi. Jonli kalendar ulanmagani sababli `InpManualNewsClearConfirmed` ham sukut bo‘yicha `false`; yangiliklar xavfsizligi qo‘lda tasdiqlanmaguncha order ochilmaydi.
 
 Bu MetaEditor’da kompilyatsiya va broker DEMO hisobida amaliy tekshiruvdan o‘tmagan manba kodidir. Real hisob ijrosi mavjud emas va yoqilmaydi. Yangiliklar kalendari integratsiyasi tayyor bo‘lmaguncha EA avtomatik news blackoutni bajarmaydi; real hisobga ko‘chirish mumkin emas.
