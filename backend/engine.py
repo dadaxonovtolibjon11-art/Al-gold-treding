@@ -39,17 +39,18 @@ def mt5_ready():
 def get_market(symbol, timeframe, bars):
     if timeframe not in TIMEFRAMES:
         return None, "Unsupported timeframe"
-    if not 100 <= bars <= 1500:
-        return None, "bars must be between 100 and 1500"
+    if not 250 <= bars <= 1500:
+        return None, "bars must be between 250 and 1500 so EMA200 has sufficient warm-up history"
     with LOCK:
         ok, error = mt5_ready()
         if not ok:
             return None, error
         if not mt5.symbol_select(symbol, True):
             return None, f"Symbol {symbol} not available in MT5 Market Watch"
-        rates = mt5.copy_rates_from_pos(symbol, TIMEFRAMES[timeframe], 0, bars)
-        if rates is None or len(rates) < 60:
-            return None, f"Insufficient MT5 bars: {mt5.last_error()}"
+        # Start at position 1: exclude the currently-forming candle from analysis.
+        rates = mt5.copy_rates_from_pos(symbol, TIMEFRAMES[timeframe], 1, bars)
+        if rates is None or len(rates) < 220:
+            return None, f"Insufficient closed MT5 bars for EMA200: {mt5.last_error()}"
         df = pd.DataFrame(rates)
         df["time"] = pd.to_datetime(df["time"], unit="s", utc=True)
         return df, None
@@ -91,7 +92,14 @@ def analyze_modules(df, tick, active, symbol):
     last = df.iloc[-1]
     ind = indicators(df)
     e9, e21 = ema(close, 9), ema(close, 21)
-    atr = (df["high"] - df["low"]).rolling(14).mean()
+    # True Range includes gaps against the previous close (unlike high-low alone).
+    previous_close = close.shift(1)
+    true_range = pd.concat([
+        df["high"] - df["low"],
+        (df["high"] - previous_close).abs(),
+        (df["low"] - previous_close).abs(),
+    ], axis=1).max(axis=1)
+    atr = true_range.ewm(alpha=1 / 14, adjust=False, min_periods=14).mean()
     atr_now = float(atr.iloc[-1])
     info = mt5.symbol_info(symbol)
     spread_points = None
@@ -143,9 +151,13 @@ def analyze_modules(df, tick, active, symbol):
 
     # Risk Guard is a mandatory safety layer: it cannot be disabled with the optional modules.
     max_spread = float(os.getenv("MAX_SPREAD_POINTS", "120"))
-    safe = spread_points is not None and spread_points <= max_spread and atr_now > 0
+    tick_valid = (tick is not None and float(tick.bid) > 0 and float(tick.ask) >= float(tick.bid)
+                  and int(getattr(tick, "time", 0) or 0) > 0
+                  and (datetime.now(timezone.utc).timestamp() - int(tick.time)) <= 180)
+    safe = (tick_valid and spread_points is not None and spread_points >= 0
+            and spread_points <= max_spread and atr_now > 0)
     modules.append(module_result("Risk Guard AI", "WAIT", 100 if safe else 0,
-        f"Spread={spread_points if spread_points is not None else 'unknown'} points; limit={max_spread}. " +
+        f"Spread={spread_points if spread_points is not None else 'unknown'} points; limit={max_spread}; tick_valid={tick_valid}. " +
         ("Risk tekshiruvi o‘tdi (bu order ruxsati emas)." if safe else "Risk tekshiruvi o‘tmadi yoki tick yo‘q."),
         available=safe))
 
