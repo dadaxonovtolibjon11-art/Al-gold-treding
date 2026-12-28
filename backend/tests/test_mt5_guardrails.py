@@ -44,6 +44,19 @@ class MT5GuardrailSourceTests(unittest.TestCase):
         self.assertIn('allDirectionalPresent', WORKER)
         self.assertIn('directionalModules.every', WORKER)
 
+    def test_public_ai_and_market_endpoints_require_separate_app_token(self):
+        self.assertIn("function appAuth(req,env)", WORKER)
+        self.assertIn("env.APP_ACCESS_TOKEN", WORKER)
+        for route in ["/api/economic-calendar", "/api/ai-status", "/api/ai-test", "/api/mt5-symbols", "/api/mt5-ai-analyze"]:
+            marker = 'if(url.pathname==="' + route + '"'
+            start = WORKER.find(marker)
+            self.assertGreaterEqual(start, 0, route)
+            self.assertIn("appAuth(request,env)", WORKER[start:start+350], route)
+
+    def test_executor_daily_loss_limit_is_two_percent(self):
+        self.assertIn("InpDailyLossLimitPercent=2.0", EXECUTOR)
+        self.assertIn("InpDailyLossLimitPercent>2.0", EXECUTOR)
+
     def test_worker_rate_limits_ai_and_disables_caching(self):
         self.assertIn("async function rateLimit", WORKER)
         self.assertIn('rateLimit(request,env,"analysis",6)', WORKER)

@@ -18,6 +18,7 @@ Settings → Variables and Secrets bo‘limida quyidagilarni Secret sifatida qo�
 
 - `NVIDIA_API_KEY` — NVIDIA NIM kaliti (agar NVIDIA tanlansa).
 - `OPENROUTER_API_KEY` — OpenRouter kaliti (muqobil provayder). Worker eski `OpenRouter_ap_key` nomini ham vaqtincha taniydi; yangi sozlashda `OPENROUTER_API_KEY` nomidan foydalaning.
+- `APP_ACCESS_TOKEN` — web dashboard uchun alohida, uzun tasodifiy token. `MT5_BRIDGE_TOKEN` bilan bir xil bo‘lmasin.
 - `MT5_BRIDGE_TOKEN` — o‘zingiz yaratgan uzun tasodifiy token; aynan shu token MT5 EA inputiga ham kiritiladi.
 
 Ixtiyoriy text variable:
@@ -36,7 +37,7 @@ NVIDIA `qwen/qwen2.5-coder-32b-instruct` modeli kod yozish vazifalari uchun; boz
 - Yuqori ahamiyatli USD voqeasi atrofidagi ±15 daqiqada konsensus majburiy ravishda bloklanadi.
 - API alohida obuna/kalit talab qilishi mumkin. Kalitni kodga yoki GitHub’ga joylamang.
 
-Kalitlar va tokenlarni GitHub kodi, HTML, telefon brauzeri yoki chatga yozmang.
+Kalitlar va tokenlarni GitHub kodi, HTML yoki chatga yozmang. Dashboard ichidagi API token maydoniga faqat `APP_ACCESS_TOKEN` qiymatini kiriting; u faqat joriy brauzer seansida saqlanadi. MT5 bridge tokenini dashboardga kiritmang.
 
 ## Deploy va tekshirish
 
@@ -53,13 +54,14 @@ Kalitlar va tokenlarni GitHub kodi, HTML, telefon brauzeri yoki chatga yozmang.
 3. EA inputlarida `InpWorkerURL` ga Worker URL, `InpBridgeToken` ga `MT5_BRIDGE_TOKEN` qiymatini kiriting.
 4. MT5 → Tools → Options → Expert Advisors → Allow WebRequest for listed URL bo‘limiga Worker HTTPS URL'ni qo‘shing.
 5. EA'ni chartga qo‘ying, Algo Trading'ni yoqing. EA faqat instrument ro‘yxati va yopilgan shamlarni yuboradi; order ochmaydi, o‘zgartirmaydi yoki yopmaydi.
-6. Telefonda GitHub Pages panelini ochib Worker URL'ni saqlang, instrumentlarni yangilang va AI tahlilini DEMO ma'lumotlari bilan tekshiring.
+6. Telefonda GitHub Pages panelida Worker URL va `APP_ACCESS_TOKEN` qiymatini kiriting, sozlamalarni saqlang, instrumentlarni yangilang va AI tahlilini DEMO ma'lumotlari bilan tekshiring.
 
 **Muhim:** XM MT5 Android ilovasi Expert Advisor ishga tushirmaydi. Telefon panel sifatida ishlaydi; EA uchun Windows desktop yoki Windows VPS kerak. GitHub Pages/Cloudflare Worker MT5 terminalini o‘zi ishga tushira olmaydi.
 
 ## API
 
 - `GET /health` — Worker, KV binding va secret konfiguratsiyasi.
+- `/api/ai-status`, `/api/ai-test`, `/api/economic-calendar`, `/api/mt5-symbols` va `/api/mt5-ai-analyze` dashboard endpointlari `Authorization: Bearer APP_ACCESS_TOKEN` talab qiladi.
 - `GET /api/mt5-symbols` — EA yuborgan instrumentlar ro‘yxati.
 - `POST /api/mt5-ai-analyze` — MT5'dan kelgan yopilgan shamlar asosida AI tahlili; deterministik EMA/RSI/ATR, FVG va Order Block konteksti qaytariladi.
 - `GET /api/economic-calendar` — Trading Economics'dan USD/AQSh iqtisodiy voqealari; KV cache va yangilik xavfi holati.
