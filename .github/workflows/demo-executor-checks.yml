@@ -23,4 +23,4 @@ jobs:
           python-version: "3.11"
       - name: Run source-level safety checks
         working-directory: backend
-        run: python -m unittest tests.test_demo_executor_safety -v
+        run: python -m unittest discover -s tests -p 'test_demo_executor_safety.py' -v
