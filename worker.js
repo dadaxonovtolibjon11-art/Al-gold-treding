@@ -22,6 +22,7 @@ function sleep(ms){return new Promise(resolve=>setTimeout(resolve,ms));}
 export default {async fetch(request,env){
  const url=new URL(request.url),origin=request.headers.get("Origin")||"";
  if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors(origin)});
+ if(url.pathname==="/"&&request.method==="GET")return Response.redirect(APP,302);
  if(url.pathname==="/health"&&request.method==="GET"){
   let mt5BridgeConnected=false,mt5SymbolsUpdatedAt=null;
   if(env.MT5_DATA){
