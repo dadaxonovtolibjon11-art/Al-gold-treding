@@ -71,4 +71,7 @@ Misol (faqat format namunasi, haqiqiy savdo signali emas):
 - Symbol va timeframe aynan chart hamda EA sozlamasiga mos kelishi shart.
 - Kamida 3 ta yo‘nalish moduli, Risk Guard `PASS` va News `CLEAR` bo‘lmasa order bloklanadi.
 - Fayl o‘qilgach darhol o‘chiriladi; ruxsat bir martalik va qayta ishlatilmaydi.
-- Hozirgi backend hali ushbu faylni avtomatik yaratmaydi; iqtisodiy kalendar ham ulanmagan. Shu sababli bu darvoza hozir order ijrosini bloklaydi. Faylni qo‘lda soxta qiymatlar bilan yaratib sinamang.
+- Backend faylni faqat 3+ mos yo‘nalish moduli, Risk Guard `PASS` va News `CLEAR` bo‘lganda yaratadi. Hozir iqtisodiy kalendar ulanmagan va News holati `UNAVAILABLE`; shu sababli haqiqiy backend so‘rovlari ruxsat bermaydi.
+- Backend ishlayotgan Windows kompyuterda `MT5_COMMON_FILES_DIR` muhit o‘zgaruvchisini MT5 terminalining **Common\\Files** papkasiga sozlang. Papka mavjud bo‘lishi shart; backend uni avtomatik taxmin qilmaydi.
+- Har yangi tahlilda oldingi ruxsat avval bekor qilinadi. Yangi ruxsat vaqt tamg‘asi bilan atomik yoziladi va EA tomonidan bir marta o‘qilib o‘chiriladi.
+- Ruxsat faylini qo‘lda yaratish yoki tahrirlash mumkin emas. Generator ruxsat bermasa, DEMO executor savdo qilmaydi.

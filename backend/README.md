@@ -63,3 +63,8 @@ Official reference: https://www.mql5.com/en/docs/python_metatrader5
 Start it with `3-START-PAPER-TRADER.bat`. Keep the Windows machine/VPS, MT5 desktop terminal and this process running. To run while the phone is off, this must be installed on an always-on Windows VPS; GitHub Pages and a Cloudflare Worker alone cannot host the MT5 terminal process. Configure Windows Task Scheduler to start MT5 and this launcher at user logon, and verify the demo terminal reconnects after reboot.
 
 **Strict boundary:** this worker never calls `mt5.order_send()`, never places demo or real broker orders, and is not evidence of profitability. It is a paper-trading soak test only. The SQLite results are simulated price-point/R multiples, not broker account P/L. Do not enable real trading from this script.
+
+
+## Economic calendar safety gate
+
+Set `TRADING_ECONOMICS_API_KEY` as a private environment variable on the Windows host running this backend. Never commit the key or place it in the dashboard. The backend requests the Trading Economics calendar and filters USD / United States events. High-impact events block within 15 minutes; medium-impact events block within 5 minutes; high-impact all-day events block for the UTC day. Missing credentials, timeouts, provider errors, malformed responses, or ambiguous USD event times mark News AI unavailable and block consensus. The calendar is a safety veto, not a price predictor. A successful calendar response is not a guarantee against market volatility.
