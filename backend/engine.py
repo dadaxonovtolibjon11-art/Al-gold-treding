@@ -13,6 +13,7 @@ from flask import Flask, jsonify, request
 from flask_cors import CORS
 from ai_providers import run_free_ai_modules
 from consensus_authorization import issue_consensus_authorization
+from news_calendar import evaluate_economic_calendar
 
 load_dotenv()
 app = Flask(__name__)
@@ -88,7 +89,7 @@ def module_result(name, direction, confidence, reason, available=True):
             "reason": reason, "available": available}
 
 
-def analyze_modules(df, tick, active, symbol):
+def analyze_modules(df, tick, active, symbol, news_status):
     close = df["close"]
     last = df.iloc[-1]
     ind = indicators(df)
@@ -123,10 +124,13 @@ def analyze_modules(df, tick, active, symbol):
         modules.append(module_result("Scalping AI", "BUY" if bull else "SELL" if bear else "WAIT",
             66 if bull or bear else 40, f"EMA9/21; RSI14={rv:.1f}"))
 
-    if "news" in active:
-        modules.append(module_result("News AI", "WAIT", 0,
-            "Iqtisodiy kalendar API ulanmagan; yangiliklar bo‘yicha xulosa berilmadi.", False))
-        modules[-1]["status"] = "UNAVAILABLE"
+    # News is a mandatory safety module even if the caller hides optional modules.
+    news_available = bool(news_status.get("available"))
+    news_state = str(news_status.get("status", "UNAVAILABLE"))
+    modules.append(module_result("News AI", "WAIT", 0,
+        str(news_status.get("reason", "Iqtisodiy kalendar tasdiqlanmadi.")),
+        available=news_available))
+    modules[-1]["status"] = news_state
 
     if "technical" in active:
         rv = ind["rsi14"]
@@ -169,7 +173,10 @@ def analyze_modules(df, tick, active, symbol):
     buy = sum(m["confidence"] for m in votes if m["direction"] == "BUY")
     sell = sum(m["confidence"] for m in votes if m["direction"] == "SELL")
     guard = next((m for m in modules if m["module"] == "Risk Guard AI"), None)
+    news_gate = next((m for m in modules if m["module"] == "News AI"), None)
     if guard and not guard["available"]:
+        decision = "BLOCKED"
+    elif not news_gate or not news_gate["available"] or news_gate.get("status") != "CLEAR":
         decision = "BLOCKED"
     elif len(votes) < 3:
         decision = "INSUFFICIENT_DATA"
@@ -261,12 +268,14 @@ def analyze():
     if error:
         return jsonify({"error": error}), 503
     tick = mt5.symbol_info_tick(symbol)
-    modules, consensus = analyze_modules(df, tick, active, symbol)
+    news_status = evaluate_economic_calendar()
+    modules, consensus = analyze_modules(df, tick, active, symbol, news_status)
     authorization = issue_consensus_authorization(
         symbol=symbol, timeframe=timeframe, modules=modules, consensus=consensus)
     return jsonify({"symbol": symbol, "timeframe": timeframe, "source": "MT5 terminal feed",
         "last_bar_utc": df.iloc[-1]["time"].isoformat(), "modules": modules, "consensus": consensus,
         "demo_authorization": authorization,
+        "economic_calendar": news_status,
         "execution_enabled": False,
         "notice": "Tahlil order emas. DEMO ruxsati faqat barcha xavfsizlik darvozalari o'tsa beriladi; real order ijrosi bloklangan."})
 
