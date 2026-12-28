@@ -7,7 +7,7 @@ function json(data,status,origin){return new Response(JSON.stringify(data),{stat
 function auth(req,env){return Boolean(env.MT5_BRIDGE_TOKEN)&&req.headers.get("Authorization")==="Bearer "+env.MT5_BRIDGE_TOKEN;}
 async function readBody(req){try{return await req.json();}catch{return null;}}
 async function rateLimited(request,env,scope,limit){
- if(!env.MT5_DATA)return true;
+ if(!env.MT5_DATA)return false;
  const ip=request.headers.get("CF-Connecting-IP")||"unknown";
  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ip));
  const hash=Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,"0")).join("").slice(0,24);
