@@ -110,7 +110,9 @@ def analyze_price_action(bars: pd.DataFrame) -> dict[str, Any]:
         return {"available": False, "direction": "WAIT",
                 "reason": "ATR is missing or invalid; analysis blocked."}
     fast, slow, rsi = latest["ema50_distance_atr"], latest["ema200_distance_atr"], latest["rsi14"]
-    direction = "BUY" if fast > slow and pd.notna(rsi) and rsi > 50 else "SELL" if fast < slow and pd.notna(rsi) and rsi < 50 else "WAIT"
+    # Price-to-EMA distance is inversely ordered: when EMA50 is above EMA200,
+    # close-EMA50 is smaller than close-EMA200. Keep the trend bias aligned.
+    direction = "BUY" if fast < slow and pd.notna(rsi) and rsi > 50 else "SELL" if fast > slow and pd.notna(rsi) and rsi < 50 else "WAIT"
     return {"available": True, "direction": direction, "atr": float(latest["atr14"]),
         "rsi14": float(rsi) if pd.notna(rsi) else None,
         "fvg": find_fvg(frame)[:5], "order_blocks": find_order_blocks(frame)[:5],

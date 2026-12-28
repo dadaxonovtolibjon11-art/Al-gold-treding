@@ -27,6 +27,9 @@ class MarketAnalysisTests(unittest.TestCase):
         bars = sample_bars()
         bars.loc[5,"high"] = bars.loc[5,"low"] - 1
         with self.assertRaises(ValueError): atr(bars)
+    def test_uptrend_is_classified_bullish(self):
+        self.assertEqual(analyze_price_action(sample_bars())["direction"], "BUY")
+
     def test_analysis_never_enables_execution(self):
         self.assertFalse(analyze_price_action(sample_bars())["execution_enabled"])
 
