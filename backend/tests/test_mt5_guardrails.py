@@ -56,6 +56,8 @@ class MT5GuardrailSourceTests(unittest.TestCase):
     def test_executor_daily_loss_limit_is_two_percent(self):
         self.assertIn("InpDailyLossLimitPercent=2.0", EXECUTOR)
         self.assertIn("InpDailyLossLimitPercent>2.0", EXECUTOR)
+        self.assertIn("InpDailyLossLimitPercent>2.0 ||", EXECUTOR)
+        self.assertNotIn("InpDailyLossLimitPercent>10.0", EXECUTOR)
 
     def test_worker_rate_limits_ai_and_disables_caching(self):
         self.assertIn("async function rateLimit", WORKER)
