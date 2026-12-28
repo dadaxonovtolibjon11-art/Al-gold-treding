@@ -2,7 +2,7 @@ const ALLOWED_ORIGINS = new Set(["https://dadaxonovtolibjon11-art.github.io","ht
 const MODULES=["Trend AI","Scalping AI","News AI","Technical AI","Price Action AI","Volatility AI","Risk Guard AI"];
 const TIMEFRAMES=["1m","5m","15m","30m","1h","4h","1d"];
 const APP="https://dadaxonovtolibjon11-art.github.io/Al-gold-treding/";
-function cors(origin){return {"Access-Control-Allow-Origin":ALLOWED_ORIGINS.has(origin)?origin:"https://dadaxonovtolibjon11-art.github.io","Access-Control-Allow-Methods":"GET,POST,OPTIONS","Access-Control-Allow-Headers":"Content-Type,Authorization","Access-Control-Max-Age":"86400","Vary":"Origin"};}
+function cors(origin){const headers={"Access-Control-Allow-Methods":"GET,POST,OPTIONS","Access-Control-Allow-Headers":"Content-Type,Authorization","Access-Control-Max-Age":"86400","Vary":"Origin"};if(ALLOWED_ORIGINS.has(origin))headers["Access-Control-Allow-Origin"]=origin;return headers;}
 function json(data,status,origin){return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff",...cors(origin)}});}
 function auth(req,env){return Boolean(env.MT5_BRIDGE_TOKEN)&&req.headers.get("Authorization")==="Bearer "+env.MT5_BRIDGE_TOKEN;}
 function appAuth(req,env){return Boolean(env.APP_ACCESS_TOKEN)&&req.headers.get("Authorization")==="Bearer "+env.APP_ACCESS_TOKEN;}
