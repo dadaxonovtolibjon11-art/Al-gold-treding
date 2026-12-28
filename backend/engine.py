@@ -12,6 +12,7 @@ from dotenv import load_dotenv
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 from ai_providers import run_free_ai_modules
+from consensus_authorization import issue_consensus_authorization
 
 load_dotenv()
 app = Flask(__name__)
@@ -125,6 +126,7 @@ def analyze_modules(df, tick, active, symbol):
     if "news" in active:
         modules.append(module_result("News AI", "WAIT", 0,
             "Iqtisodiy kalendar API ulanmagan; yangiliklar bo‘yicha xulosa berilmadi.", False))
+        modules[-1]["status"] = "UNAVAILABLE"
 
     if "technical" in active:
         rv = ind["rsi14"]
@@ -160,6 +162,7 @@ def analyze_modules(df, tick, active, symbol):
         f"Spread={spread_points if spread_points is not None else 'unknown'} points; limit={max_spread}; tick_valid={tick_valid}. " +
         ("Risk tekshiruvi o‘tdi (bu order ruxsati emas)." if safe else "Risk tekshiruvi o‘tmadi yoki tick yo‘q."),
         available=safe))
+    modules[-1]["status"] = "PASS" if safe else "BLOCK"
 
     votes = [m for m in modules if m["available"] and m["module"] != "Risk Guard AI"
              and m["direction"] in ("BUY", "SELL")]
@@ -259,10 +262,13 @@ def analyze():
         return jsonify({"error": error}), 503
     tick = mt5.symbol_info_tick(symbol)
     modules, consensus = analyze_modules(df, tick, active, symbol)
+    authorization = issue_consensus_authorization(
+        symbol=symbol, timeframe=timeframe, modules=modules, consensus=consensus)
     return jsonify({"symbol": symbol, "timeframe": timeframe, "source": "MT5 terminal feed",
         "last_bar_utc": df.iloc[-1]["time"].isoformat(), "modules": modules, "consensus": consensus,
+        "demo_authorization": authorization,
         "execution_enabled": False,
-        "notice": "Tahlil order emas. Avtomatik va real order ijrosi ataylab o‘chirilgan."})
+        "notice": "Tahlil order emas. DEMO ruxsati faqat barcha xavfsizlik darvozalari o'tsa beriladi; real order ijrosi bloklangan."})
 
 
 if __name__ == "__main__":
