@@ -153,7 +153,7 @@ def analyze_modules(df, tick, active, symbol):
     max_spread = float(os.getenv("MAX_SPREAD_POINTS", "120"))
     tick_valid = (tick is not None and float(tick.bid) > 0 and float(tick.ask) >= float(tick.bid)
                   and int(getattr(tick, "time", 0) or 0) > 0
-                  and (datetime.now(timezone.utc).timestamp() - int(tick.time)) <= 180)
+                  and 0 <= (datetime.now(timezone.utc).timestamp() - int(tick.time)) <= 180)
     safe = (tick_valid and spread_points is not None and spread_points >= 0
             and spread_points <= max_spread and atr_now > 0)
     modules.append(module_result("Risk Guard AI", "WAIT", 100 if safe else 0,
