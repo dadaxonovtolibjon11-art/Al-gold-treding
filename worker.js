@@ -2,7 +2,7 @@ const ALLOWED_ORIGINS = new Set(["https://dadaxonovtolibjon11-art.github.io","ht
 const MODULES=["Trend AI","Scalping AI","News AI","Technical AI","Price Action AI","Volatility AI","Risk Guard AI"];
 const TIMEFRAMES=["1m","5m","15m","30m","1h","4h","1d"];
 const APP="https://dadaxonovtolibjon11-art.github.io/Al-gold-treding/";
-function cors(origin){return {"Access-Control-Allow-Origin":ALLOWED_ORIGINS.has(origin)?origin:"https://dadaxonovtolibjon11-art.github.io","Access-Control-Allow-Methods":"GET,POST,OPTIONS","Access-Control-Allow-Headers":"Content-Type,Authorization","Access-Control-Max-Age":"86400","Vary":"Origin"};}
+function cors(origin){const headers={"Access-Control-Allow-Methods":"GET,POST,OPTIONS","Access-Control-Allow-Headers":"Content-Type,Authorization","Access-Control-Max-Age":"86400","Vary":"Origin"};if(ALLOWED_ORIGINS.has(origin))headers["Access-Control-Allow-Origin"]=origin;return headers;}
 function json(data,status,origin){return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8",...cors(origin)}});}
 function auth(req,env){return Boolean(env.MT5_BRIDGE_TOKEN)&&req.headers.get("Authorization")==="Bearer "+env.MT5_BRIDGE_TOKEN;}
 async function readBody(req){try{return await req.json();}catch{return null;}}
@@ -58,6 +58,8 @@ export default {async fetch(request,env){
   if(!/^[A-Za-z0-9._#-]{1,32}$/.test(symbol))return json({ok:false,message:"MT5 symbol noto'g'ri yoki tanlanmagan."},400,origin);
   const tf=timeframe(body.timeframe),active=Array.isArray(body.active_modules)?body.active_modules.filter(x=>MODULES.includes(x)).slice(0,7):MODULES;
   if(!active.length)return json({ok:false,message:"Kamida bitta AI modulni yoqing."},400,origin);
+  const existing=await env.MT5_DATA.get("mt5:pending");
+  if(existing)return json({ok:false,busy:true,message:"MT5 bridge boshqa tahlil so‘rovini bajaryapti. Biroz kutib qayta urinib ko‘ring."},429,origin);
   const id=crypto.randomUUID();
   await env.MT5_DATA.put("mt5:pending",JSON.stringify({id,symbol,timeframe:tf}),{expirationTtl:45});
   let market=null;
