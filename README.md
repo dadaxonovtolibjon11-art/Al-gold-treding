@@ -20,7 +20,7 @@ Telefon uchun XM MT5 hisoblarini boshqarish va barcha mavjud MT5 instrumentlarin
 - Instrumentlar ro‘yxati XM MT5 terminalidan bridge orqali olinishi mo‘ljallangan; Binance BTC endpointi yoki BTC savdosi ishlatilmaydi.
 - XM MT5 Android ilovasida Expert Advisor (EA) ishga tushmaydi. EA bridge uchun desktop MT5 yoki Windows VPS kerak.
 - XM chakana mijozlari uchun ochiq REST/FIX savdo API mavjudligi tasdiqlanmagan; ushbu loyiha hozir MT5 EA bridge yo‘lidan foydalanadi.
-- `/health` Worker ishlayotganini va AI secret mavjudligini bildiradi.
+- `/health` Worker ishlayotganini, KV/secret sozlamalarini va MT5 EA heartbeat holatini bildiradi.
 - `/api/market` MT5 market bridge ulanmaguncha ma’lumot bermaydi.
 - `/api/mt5-ai-analyze` MT5 bridge’dan olingan haqiqiy snapshot talab qiladi; uydirma narxlar bilan tahlil qilinmaydi.
 - Hozirgi Worker broker orderlarini yubormaydi. DEMO va REAL tugmalari hozircha profil/rejim tanlovidir; real savdo ijrosi yoqilmagan.
