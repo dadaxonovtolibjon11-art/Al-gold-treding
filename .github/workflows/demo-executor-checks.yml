@@ -1,0 +1,26 @@
+name: AL GOLD DEMO executor source checks
+
+on:
+  push:
+    branches: ["integration/demo-executor-source"]
+    paths:
+      - "mt5/**"
+      - "backend/tests/**"
+      - ".github/workflows/demo-executor-checks.yml"
+  pull_request:
+    paths:
+      - "mt5/**"
+      - "backend/tests/**"
+      - ".github/workflows/demo-executor-checks.yml"
+
+jobs:
+  source-safety-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run source-level safety checks
+        working-directory: backend
+        run: python -m unittest tests.test_demo_executor_safety -v
