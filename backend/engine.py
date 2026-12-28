@@ -204,10 +204,13 @@ def market():
         return denied
     symbol = request.args.get("symbol", os.getenv("MT5_SYMBOL", "XAUUSD"))
     timeframe = request.args.get("timeframe", os.getenv("MT5_TIMEFRAME", "M15")).upper()
-    bars = int(request.args.get("bars", os.getenv("MT5_BARS", "300")))
+    try:
+        bars = int(request.args.get("bars", os.getenv("MT5_BARS", "300")))
+    except (TypeError, ValueError):
+        return jsonify({"error": "bars must be an integer between 250 and 1500"}), 400
     df, error = get_market(symbol, timeframe, bars)
     if error:
-        return jsonify({"error": error}), 503
+        return jsonify({"error": error}), 400 if "bars must" in error or "Unsupported timeframe" in error else 503
     tick = mt5.symbol_info_tick(symbol)
     info = mt5.symbol_info(symbol)
     return jsonify({"symbol": symbol, "timeframe": timeframe, "source": "MT5 terminal feed",
