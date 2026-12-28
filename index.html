@@ -89,7 +89,9 @@ $("riskPct").addEventListener("change",e=>{let v=+e.target.value;if(v<.1||v>2){e
 $("dailyLoss").addEventListener("change",e=>{let v=+e.target.value;if(v<1||v>5){e.target.value=2;alert("Kunlik zarar limiti 1%–5% oralig‘ida bo‘lishi kerak.");}});
 const accountStoreKey="algold_mt5_profiles_v1";
 const workerKey="algold_worker_url_v1";
-$("workerUrl").value=localStorage.getItem(workerKey)||"";
+const defaultWorkerUrl="https://gold-ai-trading-api.dadaxonovtolibjon13.workers.dev";
+if(!localStorage.getItem(workerKey))localStorage.setItem(workerKey,defaultWorkerUrl);
+$("workerUrl").value=localStorage.getItem(workerKey)||defaultWorkerUrl;
 $("saveWorker").onclick=()=>{const v=$("workerUrl").value.trim().replace(/\/$/,"");if(!/^https:\/\/[a-z0-9.-]+(?::[0-9]+)?$/i.test(v)){ $("mt5Status").textContent="HTTPS Worker manzilini to‘g‘ri kiriting";return;}localStorage.setItem(workerKey,v);$("mt5Status").textContent="Gateway manzili saqlandi · hali tekshirilmagan";};
 $("checkWorker").onclick=async()=>{const v=localStorage.getItem(workerKey);if(!v){$("mt5Status").textContent="Avval Cloudflare Worker manzilini kiriting";return;}$("mt5Status").textContent="Tekshirilmoqda…";try{const res=await fetch(v+"/health");const data=await res.json();$("mt5Status").textContent=data.bridge_connected===false?"Gateway online · MT5 bridge sozlanmagan":data.ok?"Gateway javob berdi":"Gateway xatosi";}catch(e){$("mt5Status").textContent="Gatewayga ulanib bo‘lmadi · deploy/CORS sozlamasini tekshiring";}};
 function getAccounts(){try{return JSON.parse(localStorage.getItem(accountStoreKey)||"[]")}catch{return []}}
