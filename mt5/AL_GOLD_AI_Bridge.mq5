@@ -142,13 +142,13 @@ string Num(const double value,const int digits=8)
 
 bool PushSymbols()
 {
-   int total=SymbolsTotal(false);
+   int total=SymbolsTotal(true);
    int count=MathMin(total,InpMaxSymbols);
    string body="{\"broker\":\"XM MT5\",\"symbols\":[";
    int added=0;
    for(int i=0;i<count;i++)
    {
-      string sym=SymbolName(i,false);
+      string sym=SymbolName(i,true);
       if(sym=="") continue;
       SymbolSelect(sym,true);
       MqlTick tick;
