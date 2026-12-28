@@ -53,3 +53,22 @@ EA MT5 terminali brokerdan ko'ra oladigan instrument nomlarini `SymbolsTotal(fal
 - EA faqat ma'lumot uzatadi. Savdo ijrosi, demo orderlar va avtomatik savdo bu versiyada yoqilmagan.
 - Real savdoni yoqishdan oldin alohida xavfsizlik tekshiruvlari va demo sinovlar talab qilinadi.
 - Broker parolini EA inputiga, Worker secret'ga yoki GitHub'ga kiritmang. MT5 terminalining o'zida login qilingan bo'lishi kifoya.
+
+## 7-modul consensus ruxsati (yangi xavfsizlik darvozasi)
+
+DEMO executor endi mustaqil EMA signali bilan order ochmaydi. Har bir kirishdan oldin MT5 terminalining umumiy fayllar papkasida `AL_GOLD_CONSENSUS.txt` bo‘lishi shart. Fayl bitta satr va quyidagi 7 maydondan iborat:
+
+```text
+<unix_timestamp>|<symbol>|<timeframe>|<BUY_BIAS yoki SELL_BIAS>|<kamida 3>|PASS|CLEAR
+```
+
+Misol (faqat format namunasi, haqiqiy savdo signali emas):
+```text
+1798500000|XAUUSD|PERIOD_M5|BUY_BIAS|4|PASS|CLEAR
+```
+
+- Vaqt tamg‘asi server vaqtiga nisbatan ko‘pi bilan 90 soniya eski bo‘lishi kerak.
+- Symbol va timeframe aynan chart hamda EA sozlamasiga mos kelishi shart.
+- Kamida 3 ta yo‘nalish moduli, Risk Guard `PASS` va News `CLEAR` bo‘lmasa order bloklanadi.
+- Fayl o‘qilgach darhol o‘chiriladi; ruxsat bir martalik va qayta ishlatilmaydi.
+- Hozirgi backend hali ushbu faylni avtomatik yaratmaydi; iqtisodiy kalendar ham ulanmagan. Shu sababli bu darvoza hozir order ijrosini bloklaydi. Faylni qo‘lda soxta qiymatlar bilan yaratib sinamang.
