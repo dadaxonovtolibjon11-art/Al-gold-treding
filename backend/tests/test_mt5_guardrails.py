@@ -48,7 +48,7 @@ class MT5GuardrailSourceTests(unittest.TestCase):
         self.assertIn("function appAuth(req,env)", WORKER)
         self.assertIn("env.APP_ACCESS_TOKEN", WORKER)
         for route in ["/api/economic-calendar", "/api/ai-status", "/api/ai-test", "/api/mt5-symbols", "/api/mt5-ai-analyze"]:
-            marker = 'if(url.pathname=="' + route + '"'
+            marker = 'if(url.pathname==="' + route + '"'
             start = WORKER.find(marker)
             self.assertGreaterEqual(start, 0, route)
             self.assertIn("appAuth(request,env)", WORKER[start:start+350], route)
