@@ -2,6 +2,12 @@ name: Deploy AL GOLD AI Worker
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'worker.js'
+      - 'cloudflare/**'
+      - '.github/workflows/deploy-cloudflare.yml'
 
 jobs:
   deploy:
