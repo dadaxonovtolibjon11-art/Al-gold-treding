@@ -233,7 +233,7 @@ void EvaluateClosedBar()
 int OnInit()
 {
    if(InpRiskPercent<=0 || InpRiskPercent>2.0 || InpDailyLossLimitPercent<=0 ||
-      InpDailyLossLimitPercent>10.0 || InpMaxSpreadPoints<=0 ||
+      InpDailyLossLimitPercent>2.0 || InpMaxSpreadPoints<=0 ||
       InpStopAtrMultiple<=0 || InpRewardRisk<1.0 ||
       InpExpectedLogin<=0 || StringLen(InpExpectedServer)<3)
    {
