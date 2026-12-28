@@ -6,7 +6,18 @@ function cors(origin){const headers={"Access-Control-Allow-Methods":"GET,POST,OP
 function json(data,status,origin){return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8",...cors(origin)}});}
 function auth(req,env){return Boolean(env.MT5_BRIDGE_TOKEN)&&req.headers.get("Authorization")==="Bearer "+env.MT5_BRIDGE_TOKEN;}
 async function readBody(req){try{return await req.json();}catch{return null;}}
-function timeframe(s){return TIMEFRAMES.includes(s)?s:"15m";}
+async function rateLimited(request,env,scope,limit){
+ if(!env.MT5_DATA)return true;
+ const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+ const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ip));
+ const hash=Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,"0")).join("").slice(0,24);
+ const key="rate:"+scope+":"+Math.floor(Date.now()/60000)+":"+hash;
+ const count=Number(await env.MT5_DATA.get(key)||0);
+ if(count>=limit)return true;
+ await env.MT5_DATA.put(key,String(count+1),{expirationTtl:90});
+ return false;
+}
+function timeframe(s){return TIMEFRAMES.includes(s)?s:null;}
 function sleep(ms){return new Promise(resolve=>setTimeout(resolve,ms));}
 export default {async fetch(request,env){
  const url=new URL(request.url),origin=request.headers.get("Origin")||"";
@@ -14,6 +25,7 @@ export default {async fetch(request,env){
  if(url.pathname==="/health"&&request.method==="GET")return json({ok:true,service:"AL GOLD AI · XM MT5 EA Bridge",broker:"XM MT5",bridge_mode:"EA push + on-demand candle requests",kv_configured:Boolean(env.MT5_DATA),bridge_token_configured:Boolean(env.MT5_BRIDGE_TOKEN),ai_configured:Boolean(env.OPENROUTER_API_KEY),trading_enabled:false,note:"MT5 EA must be running in desktop MT5. This service analyzes data only; order execution is disabled."},200,origin);
  if(url.pathname==="/api/ai-status"&&request.method==="GET")return json({configured:Boolean(env.OPENROUTER_API_KEY),model:env.OPENROUTER_MODEL||"openai/gpt-4o-mini",modules:MODULES.length,test_endpoint:"/api/ai-test"},200,origin);
  if(url.pathname==="/api/ai-test"&&request.method==="POST"){
+  if(await rateLimited(request,env,"ai-test",2))return json({ok:false,message:"AI test limiti tugadi yoki KV sozlanmagan. Keyinroq qayta urinib ko‘ring."},429,origin);
   if(!env.OPENROUTER_API_KEY)return json({ok:false,configured:false,message:"OPENROUTER_API_KEY secret topilmadi."},503,origin);
   try{const r=await fetch("https://openrouter.ai/api/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+env.OPENROUTER_API_KEY,"Content-Type":"application/json","HTTP-Referer":APP,"X-Title":"AL GOLD AI"},body:JSON.stringify({model:env.OPENROUTER_MODEL||"openai/gpt-4o-mini",messages:[{role:"system",content:"Reply exactly: AL GOLD AI OpenRouter connection OK."},{role:"user",content:"Connectivity test only; no trading advice."}],max_tokens:24,temperature:0})});
    const p=await r.json().catch(()=>({}));if(!r.ok)return json({ok:false,configured:true,message:p?.error?.message||"OpenRouter HTTP "+r.status},502,origin);
@@ -53,10 +65,12 @@ export default {async fetch(request,env){
  if(url.pathname==="/api/mt5-ai-analyze"&&request.method==="POST"){
   if(!env.OPENROUTER_API_KEY)return json({ok:false,message:"OPENROUTER_API_KEY secret sozlanmagan."},503,origin);
   if(!env.MT5_DATA)return json({ok:false,bridge_connected:false,message:"Cloudflare KV binding MT5_DATA sozlanmagan."},503,origin);
+  if(await rateLimited(request,env,"mt5-ai",4))return json({ok:false,message:"Tahlil limiti tugadi yoki KV sozlanmagan. Bir daqiqadan keyin qayta urinib ko‘ring."},429,origin);
   const body=await readBody(request);if(!body)return json({ok:false,message:"JSON so'rov noto'g'ri."},400,origin);
   const symbol=typeof body.symbol==="string"?body.symbol.trim():"";
   if(!/^[A-Za-z0-9._#-]{1,32}$/.test(symbol))return json({ok:false,message:"MT5 symbol noto'g'ri yoki tanlanmagan."},400,origin);
-  const tf=timeframe(body.timeframe),active=Array.isArray(body.active_modules)?body.active_modules.filter(x=>MODULES.includes(x)).slice(0,7):MODULES;
+  const tf=timeframe(body.timeframe||"15m");if(!tf)return json({ok:false,message:"Timeframe noto‘g‘ri."},400,origin);
+  const active=Array.isArray(body.active_modules)?body.active_modules.filter(x=>MODULES.includes(x)).slice(0,7):MODULES;
   if(!active.length)return json({ok:false,message:"Kamida bitta AI modulni yoqing."},400,origin);
   const existing=await env.MT5_DATA.get("mt5:pending");
   if(existing)return json({ok:false,busy:true,message:"MT5 bridge boshqa tahlil so‘rovini bajaryapti. Biroz kutib qayta urinib ko‘ring."},429,origin);
@@ -67,7 +81,7 @@ export default {async fetch(request,env){
   if(!market)return json({ok:false,bridge_connected:false,message:"MT5 EA javob bermadi. Desktop MT5 ochiq, Algo Trading yoqilgan va Worker URL ruxsat etilganini tekshiring."},504,origin);
   if(market.symbol!==symbol||market.timeframe!==tf||!Array.isArray(market.bars)||market.bars.length<50)return json({ok:false,message:"MT5 EA noto'g'ri yoki 50 tadan kam sham yubordi."},502,origin);
   const bars=market.bars.slice(-200).map(b=>({time:Number(b.time),open:Number(b.open),high:Number(b.high),low:Number(b.low),close:Number(b.close),volume:Number(b.volume||0)}));
-  if(bars.some(b=>![b.time,b.open,b.high,b.low,b.close].every(Number.isFinite)))return json({ok:false,message:"MT5 sham formati noto'g'ri."},502,origin);
+  if(bars.some((b,i)=>![b.time,b.open,b.high,b.low,b.close].every(Number.isFinite)||b.time<=0||b.high<Math.max(b.open,b.close,b.low)||b.low>Math.min(b.open,b.close,b.high)||(i>0&&b.time<=bars[i-1].time)))return json({ok:false,message:"MT5 sham ma’lumotlari noto‘g‘ri yoki vaqt tartibi buzilgan."},502,origin);
   const last=bars[bars.length-1],prev=bars[bars.length-2];
   const snapshot={symbol,description:market.description||"",broker:"XM MT5",timeframe:tf,source:"XM MT5 desktop terminal via EA",latest_price:last.close,latest_candle_change_percent:prev.close?Number(((last.close-prev.close)/prev.close*100).toFixed(4)):0,bars:bars.slice(-100),requested_modules:active};
   try{
