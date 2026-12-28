@@ -5,7 +5,7 @@ on:
     branches: ["integration/demo-executor-v2"]
     paths:
       - "mt5/**"
-      - "backend/tests/**"
+      - "backend/**"
       - ".github/workflows/demo-executor-checks.yml"
   pull_request:
     paths:
