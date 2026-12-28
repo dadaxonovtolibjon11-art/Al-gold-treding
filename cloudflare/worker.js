@@ -3,9 +3,9 @@ const MODULES=["Trend AI","Scalping AI","News AI","Technical AI","Price Action A
 const TIMEFRAMES=["1m","5m","15m","30m","1h","4h","1d"];
 const APP="https://dadaxonovtolibjon11-art.github.io/Al-gold-treding/";
 function cors(origin){const headers={"Access-Control-Allow-Methods":"GET,POST,OPTIONS","Access-Control-Allow-Headers":"Content-Type,Authorization","Access-Control-Max-Age":"86400","Vary":"Origin"};if(ALLOWED_ORIGINS.has(origin))headers["Access-Control-Allow-Origin"]=origin;return headers;}
-function json(data,status,origin){return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8",...cors(origin)}});}
+function json(data,status,origin){return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store, max-age=0","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer",...cors(origin)}});}
 function auth(req,env){return Boolean(env.MT5_BRIDGE_TOKEN)&&req.headers.get("Authorization")==="Bearer "+env.MT5_BRIDGE_TOKEN;}
-async function readBody(req){try{return await req.json();}catch{return null;}}
+async function readBody(req){try{const size=Number(req.headers.get("Content-Length")||0);if(size>1048576)return null;const raw=await req.text();if(raw.length>1048576)return null;return JSON.parse(raw);}catch{return null;}}
 async function rateLimited(request,env,scope,limit){
  if(!env.MT5_DATA)return false;
  const ip=request.headers.get("CF-Connecting-IP")||"unknown";
@@ -36,7 +36,7 @@ export default {async fetch(request,env){
   if(!auth(request,env))return json({ok:false,message:"Bridge token noto'g'ri yoki sozlanmagan."},401,origin);
   if(!env.MT5_DATA)return json({ok:false,message:"Cloudflare KV binding MT5_DATA sozlanmagan."},503,origin);
   const body=await readBody(request);if(!body||!Array.isArray(body.symbols))return json({ok:false,message:"symbols array talab qilinadi."},400,origin);
-  const symbols=body.symbols.filter(s=>s&&typeof s.symbol==="string").slice(0,3000);
+  const symbols=body.symbols.filter(s=>s&&typeof s.symbol==="string"&&/^[A-Za-z0-9._#-]{1,32}$/.test(s.symbol)&&(!s.description||typeof s.description==="string")&&(!s.path||typeof s.path==="string")).slice(0,1500);
   await env.MT5_DATA.put("mt5:symbols",JSON.stringify({ok:true,broker:"XM MT5",symbols,updated_at:new Date().toISOString()}));
   return json({ok:true,received:symbols.length},200,origin);
  }
@@ -52,7 +52,7 @@ export default {async fetch(request,env){
   if(!auth(request,env))return json({ok:false,message:"Bridge token noto'g'ri yoki sozlanmagan."},401,origin);
   if(!env.MT5_DATA)return json({ok:false,message:"MT5_DATA KV binding sozlanmagan."},503,origin);
   const body=await readBody(request);
-  if(!body||typeof body.id!=="string"||typeof body.symbol!=="string"||!Array.isArray(body.bars))return json({ok:false,message:"id, symbol va bars talab qilinadi."},400,origin);
+  if(!body||typeof body.id!=="string"||!/^[0-9a-f-]{36}$/i.test(body.id)||typeof body.symbol!=="string"||!/^[A-Za-z0-9._#-]{1,32}$/.test(body.symbol)||!timeframe(body.timeframe)||!Array.isArray(body.bars)||body.bars.length>250)return json({ok:false,message:"id, symbol, timeframe va 1–250 bars talab qilinadi."},400,origin);
   await env.MT5_DATA.put("mt5:market:"+body.id,JSON.stringify(body),{expirationTtl:90});
   return json({ok:true,received_bars:body.bars.length},200,origin);
  }
@@ -88,7 +88,7 @@ export default {async fetch(request,env){
    const ai=await fetch("https://openrouter.ai/api/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+env.OPENROUTER_API_KEY,"Content-Type":"application/json","HTTP-Referer":APP,"X-Title":"AL GOLD AI"},body:JSON.stringify({model:env.OPENROUTER_MODEL||"openai/gpt-4o-mini",messages:[{role:"system",content:"You are a cautious market analyst for an XM MT5 account. Analyze only the exact instrument and timeframe in the supplied MT5 snapshot. It may be forex, metals, energies, commodities, indices, shares, ETFs or crypto CFDs if present in that actual terminal. Never infer instrument type solely from its symbol; use description. Do not invent prices, indicators, fundamentals or news. No live news feed is supplied; say so. Return JSON with results array; each item has module, bias (bullish/bearish/neutral), confidence (0-100), analysis, invalidation, risk_note. If evidence is weak use neutral and low confidence. Analysis only: never claim to place orders."},{role:"user",content:"Analyze each requested module independently. JSON only. "+JSON.stringify(snapshot)}],response_format:{type:"json_object"},max_tokens:1800,temperature:0.1})});
    const ap=await ai.json().catch(()=>({}));if(!ai.ok)return json({ok:false,message:ap?.error?.message||"OpenRouter tahlilni bajarmadi."},502,origin);
    let parsed;try{parsed=JSON.parse(ap?.choices?.[0]?.message?.content||"{}");}catch{return json({ok:false,message:"AI javobi JSON emas."},502,origin);}
-   const results=Array.isArray(parsed.results)?parsed.results.filter(x=>active.includes(x.module)):[];
+   const results=Array.isArray(parsed.results)?parsed.results.filter(x=>x&&active.includes(x.module)).map(x=>({module:x.module,bias:["bullish","bearish","neutral"].includes(String(x.bias).toLowerCase())?String(x.bias).toLowerCase():"neutral",confidence:Number.isFinite(Number(x.confidence))?Math.max(0,Math.min(100,Math.round(Number(x.confidence)))):0,analysis:typeof x.analysis==="string"?x.analysis.slice(0,1200):"Yetarli tahlil izohi qaytmadi.",invalidation:typeof x.invalidation==="string"?x.invalidation.slice(0,500):"Ko‘rsatilmagan",risk_note:typeof x.risk_note==="string"?x.risk_note.slice(0,500):"Mustaqil risk tekshiruvi talab qilinadi."})):[];
    return json({ok:results.length>0,symbol,description:snapshot.description,broker:"XM MT5",timeframe:tf,source:snapshot.source,latest_price:last.close,available_modules:results.length,requested_modules:active.length,results,trading_enabled:false,note:"Tahlil yakunlandi. Brokerga order yuborilmaydi."},200,origin);
   }catch{return json({ok:false,message:"OpenRouter AI xizmatiga ulanishda xato."},502,origin);}
  }
