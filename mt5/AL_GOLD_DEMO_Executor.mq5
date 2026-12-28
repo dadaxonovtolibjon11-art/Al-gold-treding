@@ -10,6 +10,7 @@ CTrade trade;
 input bool InpTradingEnabled=false;
 input bool InpEmergencyStop=true;
 input bool InpManualNewsClearConfirmed=false;
+input int InpConsensusMaxAgeSeconds=90;
 input double InpRiskPercent=2.0;
 input double InpDailyLossLimitPercent=2.0;
 input int InpMaxSpreadPoints=120;
@@ -73,6 +74,29 @@ bool SizeVolume(ENUM_ORDER_TYPE type,double entry,double stop,double &volume){
  if(!OrderCalcMargin(type,_Symbol,sized,entry,margin)||margin<=0||margin>AccountInfoDouble(ACCOUNT_MARGIN_FREE)*0.8)return false;
  volume=sized; return true;
 }
+
+bool ConsumeConsensusAuthorization(const bool wantBuy)
+{
+   const string fileName="AL_GOLD_CONSENSUS.txt";
+   int handle=FileOpen(fileName,FILE_READ|FILE_TXT|FILE_COMMON|FILE_ANSI);
+   if(handle==INVALID_HANDLE) return false;
+   string line=FileReadString(handle);
+   FileClose(handle);
+   // One-shot authorization: even an invalid or stale file cannot be replayed.
+   FileDelete(fileName,FILE_COMMON);
+   string fields[];
+   int count=StringSplit(line,'|',fields);
+   if(count!=7) return false;
+   long stamp=StringToInteger(fields[0]);
+   long now=(long)TimeTradeServer();
+   if(stamp<=0 || now<stamp-30 || now-stamp>InpConsensusMaxAgeSeconds) return false;
+   if(fields[1]!=_Symbol || fields[2]!=EnumToString(InpTimeframe)) return false;
+   if((int)StringToInteger(fields[4])<3 || fields[5]!="PASS" || fields[6]!="CLEAR") return false;
+   if(wantBuy && fields[3]!="BUY_BIAS") return false;
+   if(!wantBuy && fields[3]!="SELL_BIAS") return false;
+   return true;
+}
+
 void EvaluateClosedBar(){
  datetime barTime=iTime(_Symbol,InpTimeframe,1);
  if(barTime<=0||barTime==g_lastClosedBar)return;
@@ -90,6 +114,8 @@ void EvaluateClosedBar(){
  bool buySignal=fast2<=slow2&&fast1>slow1&&rsi1>=50.0&&rsi1<=68.0;
  bool sellSignal=fast2>=slow2&&fast1<slow1&&rsi1>=32.0&&rsi1<=50.0;
  if(!buySignal&&!sellSignal)return;
+ // No order is permitted without a fresh, one-use seven-module consensus authorization.
+ if(!ConsumeConsensusAuthorization(buySignal))return;
  ENUM_ORDER_TYPE type=buySignal?ORDER_TYPE_BUY:ORDER_TYPE_SELL;
  double entry=buySignal?tick.ask:tick.bid,distance=InpStopAtrMultiple*atr1;
  double minDistance=(SymbolInfoInteger(_Symbol,SYMBOL_TRADE_STOPS_LEVEL)+2)*point;
