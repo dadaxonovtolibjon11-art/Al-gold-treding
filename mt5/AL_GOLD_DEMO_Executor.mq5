@@ -13,7 +13,7 @@ input bool            InpTradingEnabled=false;      // Must be explicitly enable
 input bool            InpEmergencyStop=true;        // STOP is ON by default
 input bool            InpManualNewsClearConfirmed=false; // No live calendar: require explicit manual clearance
 input double          InpRiskPercent=2.0;           // Hard-capped at 2%
-input double          InpDailyLossLimitPercent=4.0; // Equity drawdown from broker server-day start
+input double          InpDailyLossLimitPercent=2.0; // Equity drawdown from broker server-day start
 input int             InpMaxSpreadPoints=120;
 input int             InpDeviationPoints=20;
 input long            InpExpectedLogin=0;            // Required: exact DEMO login
@@ -162,7 +162,7 @@ void EvaluateClosedBar()
 
    if(!InpTradingEnabled || InpEmergencyStop) return;
    if(InpRiskPercent<=0 || InpRiskPercent>2.0 ||
-      InpDailyLossLimitPercent<=0 || InpDailyLossLimitPercent>10.0 ||
+      InpDailyLossLimitPercent<=0 || InpDailyLossLimitPercent>2.0 ||
       InpStopAtrMultiple<=0 || InpRewardRisk<1.0 ||
       InpMaxSpreadPoints<=0) return;
    if(!AccountSafetyCheck() || !DailyLossGuard() || HasOurPosition()) return;
