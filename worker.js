@@ -7,7 +7,7 @@ function json(data,status,origin){return new Response(JSON.stringify(data),{stat
 function auth(req,env){return Boolean(env.MT5_BRIDGE_TOKEN)&&req.headers.get("Authorization")==="Bearer "+env.MT5_BRIDGE_TOKEN;}
 async function readBody(req){try{const size=Number(req.headers.get("Content-Length")||0);if(size>1048576)return null;const raw=await req.text();if(raw.length>1048576)return null;return JSON.parse(raw);}catch{return null;}}
 async function rateLimited(request,env,scope,limit){
- if(!env.MT5_DATA)return false;
+ if(!env.MT5_DATA)return true;
  const ip=request.headers.get("CF-Connecting-IP")||"unknown";
  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ip));
  const hash=Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,"0")).join("").slice(0,24);
@@ -22,10 +22,25 @@ function sleep(ms){return new Promise(resolve=>setTimeout(resolve,ms));}
 export default {async fetch(request,env){
  const url=new URL(request.url),origin=request.headers.get("Origin")||"";
  if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors(origin)});
- if(url.pathname==="/health"&&request.method==="GET")return json({ok:true,service:"AL GOLD AI · XM MT5 EA Bridge",broker:"XM MT5",bridge_mode:"EA push + on-demand candle requests",kv_configured:Boolean(env.MT5_DATA),bridge_token_configured:Boolean(env.MT5_BRIDGE_TOKEN),ai_configured:Boolean(env.OPENROUTER_API_KEY),trading_enabled:false,note:"MT5 EA must be running in desktop MT5. This service analyzes data only; order execution is disabled."},200,origin);
+ if(url.pathname==="/health"&&request.method==="GET"){
+  let mt5BridgeConnected=false,mt5SymbolsUpdatedAt=null;
+  if(env.MT5_DATA){
+   try{
+    const raw=await env.MT5_DATA.get("mt5:symbols");
+    if(raw){
+     const saved=JSON.parse(raw);
+     mt5SymbolsUpdatedAt=saved.updated_at||null;
+     const age=mt5SymbolsUpdatedAt?Date.now()-Date.parse(mt5SymbolsUpdatedAt):Infinity;
+     mt5BridgeConnected=Number.isFinite(age)&&age>=-30000&&age<=180000&&Array.isArray(saved.symbols)&&saved.symbols.length>0;
+    }
+   }catch{}
+  }
+  return json({ok:true,service:"AL GOLD AI · XM MT5 EA Bridge",broker:"XM MT5",bridge_mode:"EA push + on-demand candle requests",kv_configured:Boolean(env.MT5_DATA),bridge_token_configured:Boolean(env.MT5_BRIDGE_TOKEN),ai_configured:Boolean(env.OPENROUTER_API_KEY),mt5_bridge_connected:mt5BridgeConnected,mt5_symbols_updated_at:mt5SymbolsUpdatedAt,trading_enabled:false,note:"MT5 EA must be running in desktop MT5. This service analyzes data only; order execution is disabled."},200,origin);
+ }
  if(url.pathname==="/api/ai-status"&&request.method==="GET")return json({configured:Boolean(env.OPENROUTER_API_KEY),model:env.OPENROUTER_MODEL||"openai/gpt-4o-mini",modules:MODULES.length,test_endpoint:"/api/ai-test"},200,origin);
  if(url.pathname==="/api/ai-test"&&request.method==="POST"){
-  if(await rateLimited(request,env,"ai-test",2))return json({ok:false,message:"AI test limiti tugadi yoki KV sozlanmagan. Keyinroq qayta urinib ko‘ring."},429,origin);
+  if(!env.MT5_DATA)return json({ok:false,configured:false,message:"Cloudflare KV binding MT5_DATA sozlanmagan; xavfsiz rate-limit uchun KV talab qilinadi."},503,origin);
+  if(await rateLimited(request,env,"ai-test",2))return json({ok:false,message:"AI test limiti tugadi. Keyinroq qayta urinib ko‘ring."},429,origin);
   if(!env.OPENROUTER_API_KEY)return json({ok:false,configured:false,message:"OPENROUTER_API_KEY secret topilmadi."},503,origin);
   try{const r=await fetch("https://openrouter.ai/api/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+env.OPENROUTER_API_KEY,"Content-Type":"application/json","HTTP-Referer":APP,"X-Title":"AL GOLD AI"},body:JSON.stringify({model:env.OPENROUTER_MODEL||"openai/gpt-4o-mini",messages:[{role:"system",content:"Reply exactly: AL GOLD AI OpenRouter connection OK."},{role:"user",content:"Connectivity test only; no trading advice."}],max_tokens:24,temperature:0})});
    const p=await r.json().catch(()=>({}));if(!r.ok)return json({ok:false,configured:true,message:p?.error?.message||"OpenRouter HTTP "+r.status},502,origin);
