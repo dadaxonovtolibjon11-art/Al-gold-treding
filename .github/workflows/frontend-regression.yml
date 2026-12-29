@@ -1,0 +1,30 @@
+name: AL GOLD frontend regression checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "sw.js"
+      - "tests/frontend.test.mjs"
+      - ".github/workflows/frontend-regression.yml"
+  pull_request:
+    paths:
+      - "index.html"
+      - "sw.js"
+      - "tests/frontend.test.mjs"
+      - ".github/workflows/frontend-regression.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  frontend-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run frontend regression tests
+        run: node --test tests/frontend.test.mjs
