@@ -29,3 +29,27 @@ test("worker URL cleanup regex is valid and strips trailing slashes", () => {
   assert.ok(html.includes(".replace(/\\/+$/, \"\")"));
   assert.ok(!html.includes(".replace(/\\\\/+$/, \"\")"));
 });
+
+test("visible dashboard action buttons have explicit handlers", () => {
+  for (const id of ["refreshSymbols","allOn","allOff","checkAI","runAI","demoMode","realMode","saveWorker","checkWorker","saveAccount","testAccount","buyBtn","sellBtn"]) {
+    assert.match(html, new RegExp('id="' + id + '"'));
+  }
+  assert.match(html, /\$\("refreshSymbols"\)\.onclick=refreshSymbols/);
+  assert.match(html, /\$\("allOn"\)\.onclick=/);
+  assert.match(html, /\$\("allOff"\)\.onclick=/);
+  assert.match(html, /\$\("checkAI"\)\.onclick=async/);
+  assert.match(html, /\$\("runAI"\)\.onclick=async/);
+});
+
+test("MT5 bridge test button performs a real health request", () => {
+  assert.match(html, /\$\("testAccount"\)\.onclick=async/);
+  assert.match(html, /fetch\(base\+"\\/health"/);
+  assert.match(html, /data\.mt5_bridge_connected/);
+});
+
+test("modal buttons are not wired twice with inline handlers", () => {
+  assert.match(html, /id="openBrokerPanel"/);
+  assert.match(html, /id="closeBrokerPanel"/);
+  assert.doesNotMatch(html, /id="openBrokerPanel" onclick=/);
+  assert.doesNotMatch(html, /id="closeBrokerPanel" onclick=/);
+});
