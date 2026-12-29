@@ -43,7 +43,7 @@ test("visible dashboard action buttons have explicit handlers", () => {
 
 test("MT5 bridge test button performs a real health request", () => {
   assert.match(html, /\$\("testAccount"\)\.onclick=async/);
-  assert.match(html, /fetch\(base\+"\\/health"/);
+  assert.ok(html.includes('fetch(base+"/health"'));
   assert.match(html, /data\.mt5_bridge_connected/);
 });
 
