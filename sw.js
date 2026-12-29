@@ -1,10 +1,12 @@
-const CACHE="al-gold-ai-shell-v5";
+const CACHE="al-gold-ai-shell-v6";
 const CORE=["./","./index.html","./manifest.webmanifest","./icon.svg"];
 self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE))));
 self.addEventListener("activate",event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k))))));
 self.addEventListener("fetch",event=>{
   const u=new URL(event.request.url);
   if(event.request.method!=="GET"||u.origin!==location.origin)return;
+  const isPage=event.request.mode==="navigate"||u.pathname.endsWith("/")||u.pathname.endsWith("/index.html");
+  if(isPage){event.respondWith(fetch(event.request).then(res=>{if(res.ok){const copy=res.clone();caches.open(CACHE).then(c=>c.put(event.request,copy));}return res;}).catch(()=>caches.match(event.request).then(hit=>hit||caches.match("./index.html"))));return;}
   event.respondWith(caches.match(event.request).then(hit=>hit||fetch(event.request).then(res=>{
     if(res.ok){const copy=res.clone();caches.open(CACHE).then(c=>c.put(event.request,copy));}
     return res;
