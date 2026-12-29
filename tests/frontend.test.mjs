@@ -13,7 +13,7 @@ test("all inline dashboard JavaScript parses", () => {
 
 test("timeframe buttons have direct click handlers for all supported periods", () => {
   for (const [period, label] of [["1","M1"],["5","M5"],["15","M15"],["30","M30"],["60","H1"],["240","H4"],["D","D1"]]) {
-    assert.match(html, new RegExp('data-interval="' + period + '"[^>]*onclick="return window\\.AL_GOLD_SET_TIMEFRAME'));
+    assert.match(html, new RegExp('data-interval="' + period + '"[^>]*onclick="return window\.AL_GOLD_SET_TIMEFRAME'));
     assert.ok(html.includes(">" + label + "<"), label + " button exists");
   }
 });
