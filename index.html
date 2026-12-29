@@ -119,6 +119,8 @@ $("testAccount").onclick=()=>{$("mt5Status").textContent="Ulanmadi: MT5 bridge s
 renderAccounts();
 const activeSaved=getAccounts().find(x=>x.id===localStorage.getItem(activeAccountKey));if(activeSaved){$("brokerName").value=activeSaved.broker;$("serverName").value=activeSaved.server;$("accountMode").value=activeSaved.mode;$("accountLogin").value=activeSaved.login;setMode(activeSaved.mode);}
 renderModules();
+// Initialize the chart from the selected timeframe on every fresh page load.
+setChartInstrument();
 $("orderSymbol").disabled=true;
 // Start gateway diagnostics and refresh MT5 symbols automatically while the dashboard is open.
 // The EA bridge must still be running on desktop MT5/Windows VPS for live symbols.
